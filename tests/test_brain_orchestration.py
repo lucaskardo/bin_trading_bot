@@ -8,6 +8,7 @@ empty inputs, bankroll accounting, daily_pnl accumulation.
 
 from __future__ import annotations
 
+import json
 import random
 from datetime import datetime, timezone, timedelta
 from typing import Any
@@ -220,6 +221,55 @@ class TestRunCycleReturnStructure:
 
         assert captured["markets"] == markets
         assert captured["capture_scope"] == "full_market_observation"
+
+    def test_experiment_capture_persists_non_signal_markets_through_real_storage(self, tmp_path, monkeypatch):
+        conn = _db(tmp_path)
+        brain = Brain(conn=conn, params=_params(), dry_run=True)
+        exp_path = tmp_path / "experiment_platform.db"
+        from experiments.health import safe_get_experiment_connection as _real_safe_get_experiment_connection
+        from experiments.storage import init_experiment_db as _real_init_experiment_db, load_snapshot
+
+        class _Strategy:
+            name = "value_entry"
+            is_live = True
+            last_rejection_counts = {}
+
+            def generate_signals(self, markets, forecasts, params, **kwargs):
+                return [_signal(market_id="mkt1", ticker="SIG-NYC-75")]
+
+        monkeypatch.setattr(brain, "strategies", [_Strategy()])
+        monkeypatch.setattr("strategy_router.brain.score_all_strategies", lambda *args, **kwargs: {"value_entry": 1.0})
+        monkeypatch.setattr("strategy_router.brain.allocate", lambda *args, **kwargs: {"value_entry": 100.0})
+        monkeypatch.setattr("strategy_router.brain.select_signals", lambda *args, **kwargs: [])
+        monkeypatch.setenv("EXPERIMENT_INFRASTRUCTURE_ENABLED", "true")
+        monkeypatch.setenv("EVAL_REPLAY_ENABLED", "false")
+        monkeypatch.setattr(
+            "experiments.health.safe_get_experiment_connection",
+            lambda path=None: _real_safe_get_experiment_connection(exp_path),
+        )
+        monkeypatch.setattr(
+            "experiments.storage.init_experiment_db",
+            lambda path=None: _real_init_experiment_db(exp_path),
+        )
+
+        markets = [
+            _market(ticker="SIG-NYC-75", market_id="mkt1"),
+            _market(ticker="OBS-LA-80", market_id="mkt-observed-only", city="LA"),
+        ]
+        forecasts = [_forecast()]
+
+        brain.run_cycle(markets, forecasts)
+
+        exp_conn = __import__("experiments.storage", fromlist=["load_snapshot"]).get_experiment_connection(exp_path)
+        row = exp_conn.execute(
+            "SELECT snapshot_id FROM experiment_snapshots ORDER BY created_at DESC LIMIT 1"
+        ).fetchone()
+        assert row is not None, "expected Brain capture to persist a snapshot"
+
+        loaded = load_snapshot(exp_conn, row["snapshot_id"])
+        assert loaded is not None
+        assert loaded.capture_scope == "full_market_observation"
+        assert json.loads(loaded.markets_json) == markets
 
 
 # ─────────────────────────────────────────────────────────────────────────────
