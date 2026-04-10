@@ -876,14 +876,13 @@ class Brain:
                     init_experiment_db()  # idempotent
                     _regime_val = locals().get('_regime')
                     _regime_str = _regime_val.value if hasattr(_regime_val, 'value') else 'unknown'
-                    _sig_tickers = {s.ticker for s in all_signals}
                     _capped_signals = all_signals[:_MAX_SIGNALS_PER_SNAPSHOT]
 
                     _exp_snap = build_frontier_snapshot(
                         cycle_number=self._cycle_number,
                         source_env=getattr(self, '_source_env', 'paper'),
                         params=self.params,
-                        markets=[m for m in markets if m.get('ticker') in _sig_tickers or m.get('id') in _sig_tickers],
+                        markets=markets,
                         forecasts_summary=[{'city': f.city, 'target_date': f.target_date, 'model_name': f.model_name, 'predicted_high_f': f.predicted_high_f} for f in forecasts],
                         signals=[_exp_asdict(s) for s in _capped_signals],
                         official_orders=[{'signal': _exp_asdict(o['signal']), 'size_usd': o.get('size_usd', 0), 'reason_skipped': o.get('reason_skipped'), 'signal_uid': o.get('signal_uid')} for o in orders],
@@ -893,6 +892,7 @@ class Brain:
                         component_health=component_health if component_health else {},
                         degradation_multiplier=_deg_multiplier if '_deg_multiplier' in dir() else 1.0,
                         regime=_regime_str,
+                        capture_scope="full_market_observation",
                     )
                     save_snapshot(_exp_conn, _exp_snap)
                     record_frontier_decisions(_exp_conn, _exp_snap)

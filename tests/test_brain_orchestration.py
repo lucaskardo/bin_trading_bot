@@ -175,6 +175,52 @@ class TestRunCycleReturnStructure:
         result = brain.run_cycle([], [])
         assert result["dry_run"] is False
 
+    def test_experiment_capture_passes_full_market_observation_inputs(self, tmp_path, monkeypatch):
+        conn = _db(tmp_path)
+        brain = Brain(conn=conn, params=_params(), dry_run=True)
+
+        class _Strategy:
+            name = "value_entry"
+            is_live = True
+            last_rejection_counts = {}
+
+            def generate_signals(self, markets, forecasts, params, **kwargs):
+                return [_signal(market_id="mkt1", ticker="SIG-NYC-75")]
+
+        class _DummyExperimentConn:
+            def commit(self):
+                return None
+
+        captured: dict[str, Any] = {}
+
+        def _fake_build_frontier_snapshot(**kwargs):
+            captured.update(kwargs)
+            return object()
+
+        monkeypatch.setattr(brain, "strategies", [_Strategy()])
+        monkeypatch.setattr("strategy_router.brain.score_all_strategies", lambda *args, **kwargs: {"value_entry": 1.0})
+        monkeypatch.setattr("strategy_router.brain.allocate", lambda *args, **kwargs: {"value_entry": 100.0})
+        monkeypatch.setattr("strategy_router.brain.select_signals", lambda *args, **kwargs: [])
+        monkeypatch.setattr("experiments.health.is_hook_enabled", lambda cycle_number: True)
+        monkeypatch.setattr("experiments.health.safe_get_experiment_connection", lambda: _DummyExperimentConn())
+        monkeypatch.setattr("experiments.health.write_experiment_heartbeat", lambda *args, **kwargs: None)
+        monkeypatch.setattr("experiments.health.record_capture_success", lambda: None)
+        monkeypatch.setattr("experiments.storage.init_experiment_db", lambda *args, **kwargs: None)
+        monkeypatch.setattr("experiments.storage.save_snapshot", lambda *args, **kwargs: None)
+        monkeypatch.setattr("experiments.frontier.record_frontier_decisions", lambda *args, **kwargs: None)
+        monkeypatch.setattr("experiments.types.build_frontier_snapshot", _fake_build_frontier_snapshot)
+
+        markets = [
+            _market(ticker="SIG-NYC-75", market_id="mkt1"),
+            _market(ticker="OBS-LA-80", market_id="mkt-observed-only", city="LA"),
+        ]
+        forecasts = [_forecast()]
+
+        brain.run_cycle(markets, forecasts)
+
+        assert captured["markets"] == markets
+        assert captured["capture_scope"] == "full_market_observation"
+
 
 # ─────────────────────────────────────────────────────────────────────────────
 # run_cycle() — halt on daily loss
