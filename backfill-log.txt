@@ -1,0 +1,63 @@
+
+[backfill] Kalshi KXHIGHNY (NYC)...
+    [warn] https://api.elections.kalshi.com/trade-api/v2/historical/markets: HTTPSConnectionPool(host='api.elections.kalshi.com', port=443): Read timed out. (read timeout=30)
+  216212 settled markets found, 204 stored, 0 candles
+
+[backfill] Kalshi KXHIGHCHI (CHI)...
+    [warn] https://api.elections.kalshi.com/trade-api/v2/markets: HTTPSConnectionPool(host='api.elections.kalshi.com', port=443): Max retries exceeded with url: /trade-api/v2/markets?series_ticker=KXHIGHCHI&status=settled&limit=200 (Caused by NameResolutionError("HTTPSConnection(host='api.elections.kalshi.com', port=443): Failed to resolve 'api.elections.kalshi.com' ([Errno 8] nodename nor servname provided, or not known)"))
+    [warn] https://api.elections.kalshi.com/trade-api/v2/historical/markets: HTTPSConnectionPool(host='api.elections.kalshi.com', port=443): Max retries exceeded with url: /trade-api/v2/historical/markets?series_ticker=KXHIGHCHI&status=settled&limit=200 (Caused by NameResolutionError("HTTPSConnection(host='api.elections.kalshi.com', port=443): Failed to resolve 'api.elections.kalshi.com' ([Errno 8] nodename nor servname provided, or not known)"))
+  0 settled markets found, 0 stored, 0 candles
+
+[backfill] Kalshi KXHIGHLA (LA)...
+    [warn] https://api.elections.kalshi.com/trade-api/v2/markets: HTTPSConnectionPool(host='api.elections.kalshi.com', port=443): Max retries exceeded with url: /trade-api/v2/markets?series_ticker=KXHIGHLA&status=settled&limit=200 (Caused by NameResolutionError("HTTPSConnection(host='api.elections.kalshi.com', port=443): Failed to resolve 'api.elections.kalshi.com' ([Errno 8] nodename nor servname provided, or not known)"))
+    [warn] https://api.elections.kalshi.com/trade-api/v2/historical/markets: HTTPSConnectionPool(host='api.elections.kalshi.com', port=443): Max retries exceeded with url: /trade-api/v2/historical/markets?series_ticker=KXHIGHLA&status=settled&limit=200 (Caused by NameResolutionError("HTTPSConnection(host='api.elections.kalshi.com', port=443): Failed to resolve 'api.elections.kalshi.com' ([Errno 8] nodename nor servname provided, or not known)"))
+  0 settled markets found, 0 stored, 0 candles
+
+[backfill] Kalshi KXHIGHDC (DC)...
+    [warn] https://api.elections.kalshi.com/trade-api/v2/markets: HTTPSConnectionPool(host='api.elections.kalshi.com', port=443): Max retries exceeded with url: /trade-api/v2/markets?series_ticker=KXHIGHDC&status=settled&limit=200 (Caused by NameResolutionError("HTTPSConnection(host='api.elections.kalshi.com', port=443): Failed to resolve 'api.elections.kalshi.com' ([Errno 8] nodename nor servname provided, or not known)"))
+    [warn] https://api.elections.kalshi.com/trade-api/v2/historical/markets: HTTPSConnectionPool(host='api.elections.kalshi.com', port=443): Max retries exceeded with url: /trade-api/v2/historical/markets?series_ticker=KXHIGHDC&status=settled&limit=200 (Caused by NameResolutionError("HTTPSConnection(host='api.elections.kalshi.com', port=443): Failed to resolve 'api.elections.kalshi.com' ([Errno 8] nodename nor servname provided, or not known)"))
+  0 settled markets found, 0 stored, 0 candles
+
+[backfill] Kalshi KXHIGHSF (SF)...
+    [warn] https://api.elections.kalshi.com/trade-api/v2/markets: HTTPSConnectionPool(host='api.elections.kalshi.com', port=443): Max retries exceeded with url: /trade-api/v2/markets?series_ticker=KXHIGHSF&status=settled&limit=200 (Caused by NameResolutionError("HTTPSConnection(host='api.elections.kalshi.com', port=443): Failed to resolve 'api.elections.kalshi.com' ([Errno 8] nodename nor servname provided, or not known)"))
+    [warn] https://api.elections.kalshi.com/trade-api/v2/historical/markets: HTTPSConnectionPool(host='api.elections.kalshi.com', port=443): Max retries exceeded with url: /trade-api/v2/historical/markets?series_ticker=KXHIGHSF&status=settled&limit=200 (Caused by NameResolutionError("HTTPSConnection(host='api.elections.kalshi.com', port=443): Failed to resolve 'api.elections.kalshi.com' ([Errno 8] nodename nor servname provided, or not known)"))
+  0 settled markets found, 0 stored, 0 candles
+
+[backfill] Kalshi KXHIGHHOU (HOU)...
+    [warn] https://api.elections.kalshi.com/trade-api/v2/markets: HTTPSConnectionPool(host='api.elections.kalshi.com', port=443): Max retries exceeded with url: /trade-api/v2/markets?series_ticker=KXHIGHHOU&status=settled&limit=200 (Caused by NameResolutionError("HTTPSConnection(host='api.elections.kalshi.com', port=443): Failed to resolve 'api.elections.kalshi.com' ([Errno 8] nodename nor servname provided, or not known)"))
+    [warn] https://api.elections.kalshi.com/trade-api/v2/historical/markets: HTTPSConnectionPool(host='api.elections.kalshi.com', port=443): Max retries exceeded with url: /trade-api/v2/historical/markets?series_ticker=KXHIGHHOU&status=settled&limit=200 (Caused by NameResolutionError("HTTPSConnection(host='api.elections.kalshi.com', port=443): Failed to resolve 'api.elections.kalshi.com' ([Errno 8] nodename nor servname provided, or not known)"))
+  0 settled markets found, 0 stored, 0 candles
+
+[backfill] Kalshi KXHIGHMIA (MIA)...
+    [warn] https://api.elections.kalshi.com/trade-api/v2/markets: HTTPSConnectionPool(host='api.elections.kalshi.com', port=443): Max retries exceeded with url: /trade-api/v2/markets?series_ticker=KXHIGHMIA&status=settled&limit=200 (Caused by NameResolutionError("HTTPSConnection(host='api.elections.kalshi.com', port=443): Failed to resolve 'api.elections.kalshi.com' ([Errno 8] nodename nor servname provided, or not known)"))
+    [warn] https://api.elections.kalshi.com/trade-api/v2/historical/markets: HTTPSConnectionPool(host='api.elections.kalshi.com', port=443): Max retries exceeded with url: /trade-api/v2/historical/markets?series_ticker=KXHIGHMIA&status=settled&limit=200 (Caused by NameResolutionError("HTTPSConnection(host='api.elections.kalshi.com', port=443): Failed to resolve 'api.elections.kalshi.com' ([Errno 8] nodename nor servname provided, or not known)"))
+  0 settled markets found, 0 stored, 0 candles
+
+[backfill] Kalshi KXHIGHBOS (BOS)...
+    [warn] https://api.elections.kalshi.com/trade-api/v2/markets: HTTPSConnectionPool(host='api.elections.kalshi.com', port=443): Max retries exceeded with url: /trade-api/v2/markets?series_ticker=KXHIGHBOS&status=settled&limit=200 (Caused by NameResolutionError("HTTPSConnection(host='api.elections.kalshi.com', port=443): Failed to resolve 'api.elections.kalshi.com' ([Errno 8] nodename nor servname provided, or not known)"))
+    [warn] https://api.elections.kalshi.com/trade-api/v2/historical/markets: HTTPSConnectionPool(host='api.elections.kalshi.com', port=443): Max retries exceeded with url: /trade-api/v2/historical/markets?series_ticker=KXHIGHBOS&status=settled&limit=200 (Caused by NameResolutionError("HTTPSConnection(host='api.elections.kalshi.com', port=443): Failed to resolve 'api.elections.kalshi.com' ([Errno 8] nodename nor servname provided, or not known)"))
+  0 settled markets found, 0 stored, 0 candles
+
+[backfill] Kalshi → populated 288 settlement_cache rows
+
+[backfill] Polymarket: fetching resolved weather events...
+  [polymarket warn] tag=weather closed=true: HTTPSConnectionPool(host='gamma-api.polymarket.com', port=443): Max retries exceeded with url: /events?tag_slug=weather&limit=100&closed=true (Caused by NameResolutionError("HTTPSConnection(host='gamma-api.polymarket.com', port=443): Failed to resolve 'gamma-api.polymarket.com' ([Errno 8] nodename nor servname provided, or not known)"))
+  [polymarket warn] tag=weather closed=None: HTTPSConnectionPool(host='gamma-api.polymarket.com', port=443): Max retries exceeded with url: /events?tag_slug=weather&limit=100&active=false (Caused by NameResolutionError("HTTPSConnection(host='gamma-api.polymarket.com', port=443): Failed to resolve 'gamma-api.polymarket.com' ([Errno 8] nodename nor servname provided, or not known)"))
+  [polymarket warn] tag=temperature closed=true: HTTPSConnectionPool(host='gamma-api.polymarket.com', port=443): Max retries exceeded with url: /events?tag_slug=temperature&limit=100&closed=true (Caused by NameResolutionError("HTTPSConnection(host='gamma-api.polymarket.com', port=443): Failed to resolve 'gamma-api.polymarket.com' ([Errno 8] nodename nor servname provided, or not known)"))
+  [polymarket warn] tag=temperature closed=None: HTTPSConnectionPool(host='gamma-api.polymarket.com', port=443): Max retries exceeded with url: /events?tag_slug=temperature&limit=100&active=false (Caused by NameResolutionError("HTTPSConnection(host='gamma-api.polymarket.com', port=443): Failed to resolve 'gamma-api.polymarket.com' ([Errno 8] nodename nor servname provided, or not known)"))
+  [polymarket warn] tag=daily-temperature closed=true: HTTPSConnectionPool(host='gamma-api.polymarket.com', port=443): Max retries exceeded with url: /events?tag_slug=daily-temperature&limit=100&closed=true (Caused by NameResolutionError("HTTPSConnection(host='gamma-api.polymarket.com', port=443): Failed to resolve 'gamma-api.polymarket.com' ([Errno 8] nodename nor servname provided, or not known)"))
+  [polymarket warn] tag=daily-temperature closed=None: HTTPSConnectionPool(host='gamma-api.polymarket.com', port=443): Max retries exceeded with url: /events?tag_slug=daily-temperature&limit=100&active=false (Caused by NameResolutionError("HTTPSConnection(host='gamma-api.polymarket.com', port=443): Failed to resolve 'gamma-api.polymarket.com' ([Errno 8] nodename nor servname provided, or not known)"))
+  [polymarket warn] tag=climate-weather closed=true: HTTPSConnectionPool(host='gamma-api.polymarket.com', port=443): Max retries exceeded with url: /events?tag_slug=climate-weather&limit=100&closed=true (Caused by NameResolutionError("HTTPSConnection(host='gamma-api.polymarket.com', port=443): Failed to resolve 'gamma-api.polymarket.com' ([Errno 8] nodename nor servname provided, or not known)"))
+  [polymarket warn] tag=climate-weather closed=None: HTTPSConnectionPool(host='gamma-api.polymarket.com', port=443): Max retries exceeded with url: /events?tag_slug=climate-weather&limit=100&active=false (Caused by NameResolutionError("HTTPSConnection(host='gamma-api.polymarket.com', port=443): Failed to resolve 'gamma-api.polymarket.com' ([Errno 8] nodename nor servname provided, or not known)"))
+  0 events fetched
+  0 markets stored, 0 price points
+
+[backfill] Forecasts NYC: 2025-12-18 → 2026-03-29
+  [error] 2025-12-18 → 2026-01-16: HTTPSConnectionPool(host='archive-api.open-meteo.com', port=443): Max retries exceeded with url: /v1/archive?latitude=40.7128&longitude=-74.006&start_date=2025-12-18&end_date=2026-01-16&models=gfs_seamless%2Cecmwf_ifs025%2Cicon_seamless&daily=temperature_2m_max&temperature_unit=fahrenheit&timezone=UTC (Caused by NameResolutionError("HTTPSConnection(host='archive-api.open-meteo.com', port=443): Failed to resolve 'archive-api.open-meteo.com' ([Errno 8] nodename nor servname provided, or not known)"))
+  [error] 2026-01-17 → 2026-02-15: HTTPSConnectionPool(host='archive-api.open-meteo.com', port=443): Max retries exceeded with url: /v1/archive?latitude=40.7128&longitude=-74.006&start_date=2026-01-17&end_date=2026-02-15&models=gfs_seamless%2Cecmwf_ifs025%2Cicon_seamless&daily=temperature_2m_max&temperature_unit=fahrenheit&timezone=UTC (Caused by NameResolutionError("HTTPSConnection(host='archive-api.open-meteo.com', port=443): Failed to resolve 'archive-api.open-meteo.com' ([Errno 8] nodename nor servname provided, or not known)"))
+  [error] 2026-02-16 → 2026-03-17: HTTPSConnectionPool(host='archive-api.open-meteo.com', port=443): Max retries exceeded with url: /v1/archive?latitude=40.7128&longitude=-74.006&start_date=2026-02-16&end_date=2026-03-17&models=gfs_seamless%2Cecmwf_ifs025%2Cicon_seamless&daily=temperature_2m_max&temperature_unit=fahrenheit&timezone=UTC (Caused by NameResolutionError("HTTPSConnection(host='archive-api.open-meteo.com', port=443): Failed to resolve 'archive-api.open-meteo.com' ([Errno 8] nodename nor servname provided, or not known)"))
+  [error] 2026-03-18 → 2026-03-29: HTTPSConnectionPool(host='archive-api.open-meteo.com', port=443): Max retries exceeded with url: /v1/archive?latitude=40.7128&longitude=-74.006&start_date=2026-03-18&end_date=2026-03-29&models=gfs_seamless%2Cecmwf_ifs025%2Cicon_seamless&daily=temperature_2m_max&temperature_unit=fahrenheit&timezone=UTC (Caused by NameResolutionError("HTTPSConnection(host='archive-api.open-meteo.com', port=443): Failed to resolve 'archive-api.open-meteo.com' ([Errno 8] nodename nor servname provided, or not known)"))
+  NYC total: 0 forecasts stored
+[backfill] Computed 12 forecast error stats rows
+
+[backfill] Done.
