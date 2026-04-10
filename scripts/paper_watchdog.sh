@@ -7,7 +7,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 MAIN_SCRIPT="$ROOT/main.py"
-ENV_FILE="$ROOT/.env"
+ENV_FILE="$ROOT/.env.dev"
 BOT_PIDFILE="data/bot.pid"
 LAUNCH_PIDFILE="data/paper.pid"
 LOGFILE="data/paper_loop.log"
@@ -146,10 +146,15 @@ fi
 
 echo "$(date): Starting paper loop" >> "$LOGFILE"
 wdlog "starting paper loop"
+if [ ! -f "$ENV_FILE" ]; then
+    echo "$(date): Missing repo-local env file $ENV_FILE; refusing to start" >> "$LOGFILE"
+    wdlog "missing repo-local env file $ENV_FILE; refusing to start"
+    exit 1
+fi
 if command -v caffeinate >/dev/null 2>&1; then
-    nohup caffeinate -ims python3 -u "$MAIN_SCRIPT" --paper --loop >> "$LOGFILE" 2>&1 &
+    nohup env WEATHER_BOT_ENV_FILE="$ENV_FILE" caffeinate -ims python3 -u "$MAIN_SCRIPT" --paper --loop >> "$LOGFILE" 2>&1 &
 else
-    nohup python3 -u "$MAIN_SCRIPT" --paper --loop >> "$LOGFILE" 2>&1 &
+    nohup env WEATHER_BOT_ENV_FILE="$ENV_FILE" python3 -u "$MAIN_SCRIPT" --paper --loop >> "$LOGFILE" 2>&1 &
 fi
 LAUNCH_PID=$!
 echo "$LAUNCH_PID" > "$LAUNCH_PIDFILE"

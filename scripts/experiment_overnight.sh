@@ -1,15 +1,30 @@
 #!/bin/bash
 set -e
-ENABLE_EXPERIMENT_WORKER="${ENABLE_EXPERIMENT_WORKER:-0}"
-
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 MAIN_SCRIPT="$ROOT/main.py"
 WORKER_SCRIPT="$ROOT/scripts/experiment_worker.py"
+ENV_FILE="$ROOT/.env.dev"
 BOT_PIDFILE="$ROOT/data/bot.pid"
 WORKER_PID_FILE="$ROOT/data/experiment_worker.pid"
 HEALTH_FILE="$ROOT/data/health.json"
 
 cd "$ROOT"
+
+env_file_value() {
+    local key="$1"
+    local default_value="${2:-}"
+    local value=""
+    if [ -f "$ENV_FILE" ]; then
+        value="$(awk -F= -v k="$key" '$1 == k {print $2; exit}' "$ENV_FILE" 2>/dev/null)"
+    fi
+    if [ -n "$value" ]; then
+        echo "$value"
+    else
+        echo "$default_value"
+    fi
+}
+
+ENABLE_EXPERIMENT_WORKER="$(env_file_value ENABLE_EXPERIMENT_WORKER 0)"
 
 process_matches_script() {
     local pid="${1:-}"
@@ -28,6 +43,11 @@ process_matches_script() {
 
 echo "=== Experiment Platform Overnight Launch ==="
 echo "$(date)"
+
+if [ ! -f "$ENV_FILE" ]; then
+    echo "Missing repo-local env file: $ENV_FILE"
+    exit 1
+fi
 
 # 1. Run all tests first
 echo ""
@@ -62,7 +82,7 @@ fi
 if ! [ -f "$BOT_PIDFILE" ] || ! process_matches_script "$(cat "$BOT_PIDFILE" 2>/dev/null)" "$MAIN_SCRIPT"; then
     echo ""
     echo "--- Starting paper loop ---"
-    nohup python3 -u "$MAIN_SCRIPT" --paper --loop > "$ROOT/data/overnight_$(date +%Y%m%d).log" 2>&1 &
+    nohup env WEATHER_BOT_ENV_FILE="$ENV_FILE" python3 -u "$MAIN_SCRIPT" --paper --loop > "$ROOT/data/overnight_$(date +%Y%m%d).log" 2>&1 &
     echo $! > "$BOT_PIDFILE"
     echo "Paper loop started (pid=$!)"
     sleep 5
@@ -81,7 +101,7 @@ if [ "$ENABLE_EXPERIMENT_WORKER" = "1" ]; then
         fi
         echo ""
         echo "--- Starting experiment worker ---"
-        nohup python3 -u "$WORKER_SCRIPT" --loop > "$ROOT/data/experiment_worker_$(date +%Y%m%d).log" 2>&1 &
+        nohup env WEATHER_BOT_ENV_FILE="$ENV_FILE" python3 -u "$WORKER_SCRIPT" --loop > "$ROOT/data/experiment_worker_$(date +%Y%m%d).log" 2>&1 &
         sleep 3
         NEW_WORKER_PID="$(cat "$WORKER_PID_FILE" 2>/dev/null || true)"
         if process_matches_script "$NEW_WORKER_PID" "$WORKER_SCRIPT"; then

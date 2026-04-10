@@ -3,7 +3,7 @@ from pathlib import Path
 
 def test_main_uses_explicit_repo_local_dotenv_contract():
     src = Path("main.py").read_text(encoding="utf-8")
-    assert "load_dotenv(dotenv_path=" in src
+    assert "load_repo_env(" in src
     assert "load_dotenv()" not in src
     assert 'REPO_ROOT = Path(__file__).resolve().parent' in src
 

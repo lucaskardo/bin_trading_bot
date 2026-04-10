@@ -25,6 +25,8 @@ from pathlib import Path
 # Ensure project root is on path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from runtime.repo_env import load_repo_env
+
 from experiments.shadow import (
     init_shadow_tables,
     compute_effective_champion,
@@ -44,6 +46,7 @@ from experiments.atlas import init_atlas_tables, update_atlas
 from core.provenance import params_hash
 from experiments.storage import EXPERIMENT_DB_PATH, init_experiment_db
 
+REPO_ENV_STATUS = load_repo_env()
 
 PAPER_DB_PATH = Path("data/paper_bot.db")
 WORKER_PID_PATH = Path("data/experiment_worker.pid")

@@ -7,6 +7,14 @@ import sys
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from runtime.repo_env import load_repo_env
+
+REPO_ENV_STATUS = load_repo_env()
+
 
 def check(name, ok, detail):
     status = "✓ OK" if ok else "✗ FAIL"

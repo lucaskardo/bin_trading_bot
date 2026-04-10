@@ -22,6 +22,8 @@ import json
 from datetime import datetime, timezone
 from typing import Any
 
+from runtime.repo_env import load_repo_env, require_identity_vars
+
 
 def _get_tick_size(price: float) -> float:
     """Return the correct Polymarket tick size for the given price level.
@@ -313,6 +315,12 @@ class KalshiExecutor(ExchangeExecutor):
         base_url: str = "https://trading-api.kalshi.com/trade-api/v2",
     ) -> None:
         import os
+        if key_id is None or private_key_path is None:
+            require_identity_vars(
+                ("KALSHI_KEY_ID", "KALSHI_PRIVATE_KEY_PATH"),
+                context="KalshiExecutor",
+                status=load_repo_env(),
+            )
         self.key_id = key_id or os.environ.get("KALSHI_KEY_ID", "")
         pk_path = private_key_path or os.environ.get("KALSHI_PRIVATE_KEY_PATH", "")
         self.base_url = base_url
@@ -468,6 +476,12 @@ class PolymarketExecutor(ExchangeExecutor):
         api_key: str | None = None,
     ) -> None:
         import os
+        if private_key is None or api_key is None:
+            require_identity_vars(
+                ("POLYMARKET_PRIVATE_KEY",),
+                context="PolymarketExecutor",
+                status=load_repo_env(),
+            )
         self._private_key = private_key or os.environ.get("POLYMARKET_PRIVATE_KEY", "")
         self._api_key = api_key or os.environ.get("POLYMARKET_API_KEY", "")
 

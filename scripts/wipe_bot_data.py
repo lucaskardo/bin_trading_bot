@@ -22,6 +22,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from runtime.repo_env import load_repo_env
+
+REPO_ENV_STATUS = load_repo_env()
+
 DATA_DIR = ROOT / "data"
 PAPER_DB = DATA_DIR / "paper_bot.db"
 EXPERIMENT_DB = DATA_DIR / "experiment_platform.db"

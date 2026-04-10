@@ -16,6 +16,10 @@ os.chdir(_project_root)
 if str(_project_root) not in sys.path:
     sys.path.insert(0, str(_project_root))
 
+from runtime.repo_env import load_repo_env
+
+REPO_ENV_STATUS = load_repo_env()
+
 _parser = argparse.ArgumentParser(description="Weather trading bot full health check")
 _parser.add_argument("--db", default=str(_data_dir / "paper_bot.db"), help="Path to SQLite DB (default: data/paper_bot.db)")
 _parser.add_argument("--dry-run-db-path", action="store_true", help="Print the DB path that would be used and exit")

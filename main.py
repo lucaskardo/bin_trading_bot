@@ -25,17 +25,22 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 import requests
-
-from dotenv import load_dotenv
+from runtime.repo_env import (
+    DEFAULT_ENV_FILE,
+    describe_warnings,
+    load_repo_env,
+    require_identity_vars,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent
 DATA_DIR = REPO_ROOT / "data"
-DOTENV_PATH = REPO_ROOT / ".env"
+DOTENV_PATH = DEFAULT_ENV_FILE
 BOT_PID_PATH = DATA_DIR / "bot.pid"
 LOOP_PID_PATH = DATA_DIR / "loop.pid"
 HEALTH_PATH = DATA_DIR / "health.json"
 
-load_dotenv(dotenv_path=DOTENV_PATH)
+REPO_ENV_STATUS = load_repo_env(env_file=DOTENV_PATH)
+_ENV_WARNINGS_EMITTED = False
 
 sys.path.insert(0, str(REPO_ROOT))
 
@@ -258,6 +263,17 @@ def _startup_self_test(conn) -> None:
 
 
 def startup_checks(conn, live: bool = False) -> None:
+    global _ENV_WARNINGS_EMITTED
+    if not _ENV_WARNINGS_EMITTED:
+        for warning in describe_warnings(REPO_ENV_STATUS):
+            print(f"[env] WARNING: {warning}", file=sys.stderr)
+        _ENV_WARNINGS_EMITTED = True
+    if live:
+        require_identity_vars(
+            ("POLYMARKET_PRIVATE_KEY",),
+            context="live mode",
+            status=REPO_ENV_STATUS,
+        )
     assert_db_integrity(conn)
     if live:
         _reconcile_on_startup(conn)
@@ -654,12 +670,14 @@ def _print_config() -> None:
     kalshi_key   = "set" if os.environ.get("KALSHI_KEY_ID") else "not set (only needed for live trading)"
 
     _header("CONFIG")
-    print(f"  .env file        {'found' if env_exists else 'NOT found — using defaults'}")
+    print(f"  env file         {DOTENV_PATH.name} {'found' if env_exists else 'NOT found — using defaults'}")
     print(f"  Bankroll         ${bankroll:.2f}")
     print(f"  Daily loss limit ${loss_limit:.2f}")
     print(f"  Poll interval    {interval}s")
     print(f"  NOAA CDO token   {noaa_token}")
     print(f"  Kalshi API key   {kalshi_key}")
+    for warning in describe_warnings(REPO_ENV_STATUS):
+        print(f"  Warning          {warning}")
 
 
 def _settle_expired_positions(conn, open_positions: list[dict]) -> tuple[dict, list[dict]]:
@@ -1958,7 +1976,7 @@ if __name__ == "__main__":
     parser.add_argument("--loop", action="store_true",
                         help="Run in continuous loop")
     parser.add_argument("--interval", type=int, default=None,
-                        help="Loop interval in seconds (default: POLL_INTERVAL_S from .env or 300)")
+                        help="Loop interval in seconds (default: POLL_INTERVAL_S from .env.dev or 300)")
     parser.add_argument("--calibrate", action="store_true",
                         help="Run calibration cycle and exit")
     parser.add_argument("--dashboard", action="store_true",

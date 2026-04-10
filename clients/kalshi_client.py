@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 from typing import Any, Optional
 
 import requests
+from runtime.repo_env import load_repo_env, require_identity_vars
 
 KALSHI_BASE = "https://trading-api.kalshi.com/trade-api/v2"
 
@@ -34,13 +35,20 @@ def _kalshi_auth_headers(method: str, path: str) -> dict[str, str] | None:
     """
     global _kalshi_no_creds_warned
     import os, base64, time as _time
-    key_id = os.environ.get("KALSHI_KEY_ID", "")
-    pk_path = os.environ.get("KALSHI_PRIVATE_KEY_PATH", "")
-    if not key_id or not pk_path:
+    status = load_repo_env()
+    try:
+        require_identity_vars(
+            ("KALSHI_KEY_ID", "KALSHI_PRIVATE_KEY_PATH"),
+            context="Kalshi API access",
+            status=status,
+        )
+    except RuntimeError as exc:
         if not _kalshi_no_creds_warned:
-            print("[kalshi] No credentials (KALSHI_KEY_ID/KALSHI_PRIVATE_KEY_PATH). Skipping Kalshi.", file=sys.stderr)
+            print(f"[kalshi] {exc}. Skipping Kalshi.", file=sys.stderr)
             _kalshi_no_creds_warned = True
         return None
+    key_id = os.environ.get("KALSHI_KEY_ID", "")
+    pk_path = os.environ.get("KALSHI_PRIVATE_KEY_PATH", "")
     try:
         from cryptography.hazmat.primitives.serialization import load_pem_private_key
         from cryptography.hazmat.primitives.asymmetric import padding
