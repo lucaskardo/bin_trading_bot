@@ -11,14 +11,14 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Generator
 
-DB_PATH = Path(__file__).parent.parent / "data" / "bot.db"
+DB_PATH = Path(__file__).resolve().parent.parent / "data" / "bot.db"
 
 _local = threading.local()
 
 # Set to True during test runs to block accidental production DB access.
 _TESTING_MODE: bool = False
-_PROD_BOT_DB = (Path(__file__).parent.parent / "data" / "bot.db").resolve()
-_PROD_PAPER_DB = (Path(__file__).parent.parent / "data" / "paper_bot.db").resolve()
+_PROD_BOT_DB = (Path(__file__).resolve().parent.parent / "data" / "bot.db").resolve()
+_PROD_PAPER_DB = (Path(__file__).resolve().parent.parent / "data" / "paper_bot.db").resolve()
 
 
 def get_connection() -> sqlite3.Connection:

@@ -329,12 +329,10 @@ class TestPIDLockfile:
 
         self._reset_lock()
 
-        pid_file = tmp_path / "bot.pid"
-        pid_file.write_text("99999")  # PID that doesn't exist
-
-        monkeypatch.chdir(tmp_path)
-        (tmp_path / "data").mkdir(exist_ok=True)
-        (tmp_path / "data" / "bot.pid").write_text("99999")
+        monkeypatch.setattr(_main, "DATA_DIR", tmp_path / "data")
+        monkeypatch.setattr(_main, "BOT_PID_PATH", tmp_path / "data" / "bot.pid")
+        _main.DATA_DIR.mkdir(exist_ok=True)
+        _main.BOT_PID_PATH.write_text("99999")
 
         # Should not raise SystemExit
         try:
@@ -351,11 +349,12 @@ class TestPIDLockfile:
 
         self._reset_lock()
 
-        (tmp_path / "data").mkdir(exist_ok=True)
-        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr(_main, "DATA_DIR", tmp_path / "data")
+        monkeypatch.setattr(_main, "BOT_PID_PATH", tmp_path / "data" / "bot.pid")
+        _main.DATA_DIR.mkdir(exist_ok=True)
 
         # Manually acquire the lock (simulating a running process)
-        lock_path = tmp_path / "data" / "bot.pid"
+        lock_path = _main.BOT_PID_PATH
         fh = open(str(lock_path), "w")
         try:
             fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -379,9 +378,10 @@ class TestPIDLockfile:
 
         self._reset_lock()
 
-        (tmp_path / "data").mkdir(exist_ok=True)
-        (tmp_path / "data" / "bot.pid").write_text("")
-        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr(_main, "DATA_DIR", tmp_path / "data")
+        monkeypatch.setattr(_main, "BOT_PID_PATH", tmp_path / "data" / "bot.pid")
+        _main.DATA_DIR.mkdir(exist_ok=True)
+        _main.BOT_PID_PATH.write_text("")
 
         try:
             _main._acquire_pid_lock()
@@ -398,9 +398,10 @@ class TestPIDLockfile:
 
         self._reset_lock()
 
-        (tmp_path / "data").mkdir(exist_ok=True)
-        (tmp_path / "data" / "bot.pid").write_text("not-a-number\x00garbage")
-        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr(_main, "DATA_DIR", tmp_path / "data")
+        monkeypatch.setattr(_main, "BOT_PID_PATH", tmp_path / "data" / "bot.pid")
+        _main.DATA_DIR.mkdir(exist_ok=True)
+        _main.BOT_PID_PATH.write_text("not-a-number\x00garbage")
 
         try:
             _main._acquire_pid_lock()

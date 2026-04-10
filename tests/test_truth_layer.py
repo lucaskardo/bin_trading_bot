@@ -245,10 +245,10 @@ def test_equity_decomposition_raw_and_honest_diverge_when_no_positions_dominate(
 
 def _make_test_app_with_db(db_path: str):
     """Create a test Flask app pointed at the given DB."""
-    import importlib, os
-    os.environ["BOT_DB_PATH"] = db_path
+    import importlib
     import dashboard.api as api_module
     importlib.reload(api_module)
+    api_module.DB_PATH = db_path
     return api_module.app.test_client()
 
 

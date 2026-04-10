@@ -8,13 +8,16 @@ import sqlite3, json, subprocess, sys, os
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 
-_project_root = os.path.expanduser("~/weather_trading_bot")
+_project_root = Path(__file__).resolve().parent.parent
+_data_dir = _project_root / "data"
+_bot_pid = _data_dir / "bot.pid"
+_main_script = _project_root / "main.py"
 os.chdir(_project_root)
-if _project_root not in sys.path:
-    sys.path.insert(0, _project_root)
+if str(_project_root) not in sys.path:
+    sys.path.insert(0, str(_project_root))
 
 _parser = argparse.ArgumentParser(description="Weather trading bot full health check")
-_parser.add_argument("--db", default="data/paper_bot.db", help="Path to SQLite DB (default: data/paper_bot.db)")
+_parser.add_argument("--db", default=str(_data_dir / "paper_bot.db"), help="Path to SQLite DB (default: data/paper_bot.db)")
 _parser.add_argument("--dry-run-db-path", action="store_true", help="Print the DB path that would be used and exit")
 args = _parser.parse_args()
 
@@ -42,6 +45,27 @@ def warn(msg):
     warn_count += 1
     print(f"  ⚠️  {msg}")
 
+
+def _repo_loop_pid() -> int | None:
+    if not _bot_pid.exists():
+        return None
+    try:
+        pid = int(_bot_pid.read_text().strip())
+    except (ValueError, OSError):
+        return None
+    try:
+        cmd = subprocess.run(
+            ["ps", "-p", str(pid), "-o", "command="],
+            capture_output=True,
+            text=True,
+            check=False,
+        ).stdout.strip()
+    except Exception:
+        return None
+    if not cmd or str(_main_script) not in cmd or "--loop" not in cmd:
+        return None
+    return pid
+
 now = datetime.now(timezone.utc)
 
 # ═══════════════════════════════════════════════════════
@@ -51,16 +75,14 @@ print("═" * 60)
 
 # --- 1. PROCESS ---
 print("\n📡 1. PROCESS")
-ps = subprocess.run(["pgrep", "-f", "main.py.*--loop"], capture_output=True, text=True)
-pids = ps.stdout.strip().split("\n") if ps.stdout.strip() else []
-check("loop process running", len(pids) > 0, "no main.py --loop process found — bot is dead")
-if pids:
-    for pid in pids:
-        print(f"     PID: {pid}")
+pid = _repo_loop_pid()
+check("loop process running", pid is not None, "no repo-local loop process found — bot is dead")
+if pid is not None:
+    print(f"     PID: {pid}")
 
 # --- 2. LOG OUTPUT ---
 print("\n📝 2. LOG OUTPUT")
-log_files = sorted(Path("data").glob("overnight_*.log"), key=lambda p: p.stat().st_mtime, reverse=True)
+log_files = sorted(_data_dir.glob("overnight_*.log"), key=lambda p: p.stat().st_mtime, reverse=True)
 if log_files:
     latest_log = log_files[0]
     log_size = latest_log.stat().st_size
@@ -80,7 +102,7 @@ else:
 # --- 3. CYCLE HISTORY ---
 print("\n🔄 3. CYCLE HISTORY")
 try:
-    jsonl = Path("data/paper_run.jsonl")
+    jsonl = _data_dir / "paper_run.jsonl"
     if jsonl.exists():
         lines = jsonl.read_text().splitlines()
         print(f"     Total cycles logged: {len(lines)}")

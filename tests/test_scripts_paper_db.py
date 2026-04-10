@@ -5,6 +5,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 import pytest
 
@@ -31,6 +32,13 @@ def test_full_health_check_accepts_db_flag():
         capture_output=True, text=True, timeout=30,
     )
     assert "data/other.db" in (result.stdout + result.stderr)
+
+
+def test_full_health_check_has_no_home_repo_escape_contract():
+    src = Path("scripts/full_health_check.py").read_text(encoding="utf-8")
+    assert "weather_trading_bot" not in src
+    assert "Path(__file__).resolve().parent.parent" in src
+    assert 'pgrep", "-f", "main.py.*--loop"' not in src
 
 
 # ---------------------------------------------------------------------------
@@ -148,6 +156,12 @@ def test_daily_paper_check_flags_strategy_silence():
         assert "silen" in result.stdout.lower() or "0 signal" in result.stdout.lower()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def test_paper_diagnostic_defaults_to_paper_db_contract():
+    src = Path("scripts/paper_diagnostic.py").read_text(encoding="utf-8")
+    assert 'default="data/paper_bot.db"' in src
+    assert 'default="data/bot.db"' not in src
 
 
 def test_daily_paper_check_ignores_exit_only_strategies():

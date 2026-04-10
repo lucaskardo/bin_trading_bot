@@ -2,6 +2,30 @@
 set -e
 ENABLE_EXPERIMENT_WORKER="${ENABLE_EXPERIMENT_WORKER:-0}"
 
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+MAIN_SCRIPT="$ROOT/main.py"
+WORKER_SCRIPT="$ROOT/scripts/experiment_worker.py"
+BOT_PIDFILE="$ROOT/data/bot.pid"
+WORKER_PID_FILE="$ROOT/data/experiment_worker.pid"
+HEALTH_FILE="$ROOT/data/health.json"
+
+cd "$ROOT"
+
+process_matches_script() {
+    local pid="${1:-}"
+    local script_path="${2:-}"
+    local cmd=""
+    [ -n "$pid" ] || return 1
+    [ -n "$script_path" ] || return 1
+    kill -0 "$pid" 2>/dev/null || return 1
+    cmd="$(ps -p "$pid" -o command= 2>/dev/null | tr -d '\n')"
+    [ -n "$cmd" ] || return 1
+    case "$cmd" in
+        *"$script_path"*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
 echo "=== Experiment Platform Overnight Launch ==="
 echo "$(date)"
 
@@ -22,35 +46,32 @@ python3 -m pytest tests/test_experiment*.py -v
 echo "Experiment tests passed ✓"
 
 # 3. Check if paper loop is already running
-if [ -f data/bot.pid ]; then
-    PID=$(cat data/bot.pid)
-    if kill -0 $PID 2>/dev/null; then
+if [ -f "$BOT_PIDFILE" ]; then
+    PID=$(cat "$BOT_PIDFILE")
+    if process_matches_script "$PID" "$MAIN_SCRIPT"; then
         echo ""
         echo "Paper loop already running (pid=$PID)"
     else
         echo ""
         echo "Stale pid file, removing"
-        rm data/bot.pid
+        rm -f "$BOT_PIDFILE"
     fi
 fi
 
 # 4. Start paper loop if not running
-if ! [ -f data/bot.pid ] || ! kill -0 $(cat data/bot.pid 2>/dev/null) 2>/dev/null; then
+if ! [ -f "$BOT_PIDFILE" ] || ! process_matches_script "$(cat "$BOT_PIDFILE" 2>/dev/null)" "$MAIN_SCRIPT"; then
     echo ""
     echo "--- Starting paper loop ---"
-    nohup python3 -u main.py --paper --loop > data/overnight_$(date +%Y%m%d).log 2>&1 &
-    echo $! > data/bot.pid
+    nohup python3 -u "$MAIN_SCRIPT" --paper --loop > "$ROOT/data/overnight_$(date +%Y%m%d).log" 2>&1 &
+    echo $! > "$BOT_PIDFILE"
     echo "Paper loop started (pid=$!)"
     sleep 5
 fi
 
 # 5. Start experiment worker only when explicitly enabled
-WORKER_PID_FILE=data/experiment_worker.pid
-WORKER_CMD="scripts/experiment_worker.py --loop"
-RUNNING_WORKER_PID="$(pgrep -fo "$WORKER_CMD" || true)"
-
 if [ "$ENABLE_EXPERIMENT_WORKER" = "1" ]; then
-    if [ -n "$RUNNING_WORKER_PID" ] && kill -0 "$RUNNING_WORKER_PID" 2>/dev/null; then
+    RUNNING_WORKER_PID="$(cat "$WORKER_PID_FILE" 2>/dev/null || true)"
+    if process_matches_script "$RUNNING_WORKER_PID" "$WORKER_SCRIPT"; then
         echo "Experiment worker already running (pid=$RUNNING_WORKER_PID)"
         echo "$RUNNING_WORKER_PID" > "$WORKER_PID_FILE"
     else
@@ -60,10 +81,10 @@ if [ "$ENABLE_EXPERIMENT_WORKER" = "1" ]; then
         fi
         echo ""
         echo "--- Starting experiment worker ---"
-        nohup python3 -u scripts/experiment_worker.py --loop > data/experiment_worker_$(date +%Y%m%d).log 2>&1 &
+        nohup python3 -u "$WORKER_SCRIPT" --loop > "$ROOT/data/experiment_worker_$(date +%Y%m%d).log" 2>&1 &
         sleep 3
-        NEW_WORKER_PID="$(pgrep -fo "$WORKER_CMD" || true)"
-        if [ -n "$NEW_WORKER_PID" ]; then
+        NEW_WORKER_PID="$(cat "$WORKER_PID_FILE" 2>/dev/null || true)"
+        if process_matches_script "$NEW_WORKER_PID" "$WORKER_SCRIPT"; then
             echo "$NEW_WORKER_PID" > "$WORKER_PID_FILE"
             echo "Experiment worker started (pid=$NEW_WORKER_PID)"
         else
@@ -85,10 +106,10 @@ fi
 # 6. Verify both are running
 echo ""
 echo "--- Verifying processes ---"
-PAPER_PID=$(cat data/bot.pid 2>/dev/null)
+PAPER_PID=$(cat "$BOT_PIDFILE" 2>/dev/null)
 WORKER_PID=$(cat "$WORKER_PID_FILE" 2>/dev/null)
 
-if kill -0 $PAPER_PID 2>/dev/null; then
+if process_matches_script "$PAPER_PID" "$MAIN_SCRIPT"; then
     echo "Paper loop: RUNNING (pid=$PAPER_PID) ✓"
 else
     echo "Paper loop: NOT RUNNING ✗"
@@ -96,7 +117,7 @@ else
 fi
 
 if [ "$ENABLE_EXPERIMENT_WORKER" = "1" ]; then
-    if kill -0 $WORKER_PID 2>/dev/null; then
+    if process_matches_script "$WORKER_PID" "$WORKER_SCRIPT"; then
         echo "Experiment worker: RUNNING (pid=$WORKER_PID) ✓"
     else
         echo "Experiment worker: NOT RUNNING ✗"
@@ -118,7 +139,7 @@ sleep 30
 python3 -c "
 import json
 from pathlib import Path
-h = Path('data/health.json')
+h = Path('$HEALTH_FILE')
 if h.exists():
     d = json.loads(h.read_text())
     print(f'Health: {d.get(\"status\", \"unknown\")}')

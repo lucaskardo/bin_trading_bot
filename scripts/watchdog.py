@@ -16,10 +16,16 @@ import os, sys, time, json, subprocess
 from datetime import datetime, timedelta
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parent.parent
+DATA_DIR = ROOT / "data"
+MAIN_SCRIPT = ROOT / "main.py"
+BOT_PID_PATH = DATA_DIR / "bot.pid"
+LOOP_PID_PATH = DATA_DIR / "loop.pid"
+
 MAX_RESTARTS_PER_HOUR = 5
 STUCK_TIMEOUT_SECONDS = 900  # 15 minutes without a cycle = stuck
-HEALTH_FILE = "data/health.json"
-RESTART_LOG = "data/restart_log.json"
+HEALTH_FILE = DATA_DIR / "health.json"
+RESTART_LOG = DATA_DIR / "restart_log.json"
 
 
 def read_health():
@@ -64,14 +70,16 @@ def recent_restart_count():
 
 
 def start_loop(mode):
-    os.system("rm -f data/bot.pid")
-    log_file = f"data/overnight_{datetime.now().strftime('%Y%m%d_%H%M')}.log"
+    BOT_PID_PATH.unlink(missing_ok=True)
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    log_file = DATA_DIR / f"overnight_{datetime.now().strftime('%Y%m%d_%H%M')}.log"
     proc = subprocess.Popen(
-        ["python3", "-u", "main.py", f"--{mode}", "--loop"],
+        ["python3", "-u", str(MAIN_SCRIPT), f"--{mode}", "--loop"],
+        cwd=str(ROOT),
         stdout=open(log_file, "a"),
         stderr=subprocess.STDOUT,
     )
-    Path("data/loop.pid").write_text(str(proc.pid))
+    LOOP_PID_PATH.write_text(str(proc.pid))
     print(f"[watchdog] Started loop PID {proc.pid} → {log_file}", flush=True)
     return proc
 

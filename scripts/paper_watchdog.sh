@@ -5,13 +5,16 @@
 set -u
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+MAIN_SCRIPT="$ROOT/main.py"
+ENV_FILE="$ROOT/.env"
 BOT_PIDFILE="data/bot.pid"
 LAUNCH_PIDFILE="data/paper.pid"
 LOGFILE="data/paper_loop.log"
 WDLOGFILE="data/reports/watchdog.log"
 MAX_LOG_MB=50
 
-cd "$(dirname "$0")/.."
+cd "$ROOT"
 mkdir -p "$(dirname "$WDLOGFILE")"
 
 wdlog() {
@@ -30,33 +33,26 @@ is_pid_alive() {
     [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null
 }
 
-pgrep_loop_pids() {
-    pgrep -f "main.py --paper --loop" 2>/dev/null || true
-}
-
-count_pids() {
-    printf "%s\n" "$1" | sed '/^$/d' | wc -l | tr -d ' '
+process_matches_repo_main() {
+    local pid="${1:-}"
+    local cmd=""
+    [ -n "$pid" ] || return 1
+    cmd="$(ps -p "$pid" -o command= 2>/dev/null | tr -d '\n')"
+    [ -n "$cmd" ] || return 1
+    case "$cmd" in
+        *"$MAIN_SCRIPT"*--paper*--loop*) return 0 ;;
+        *) return 1 ;;
+    esac
 }
 
 authoritative_pid() {
-    local pid pids n
+    local pid
     pid="$(read_pidfile "$BOT_PIDFILE")"
-    if is_pid_alive "$pid"; then
+    if is_pid_alive "$pid" && process_matches_repo_main "$pid"; then
         echo "$pid"
         return 0
     fi
     [ -n "$pid" ] && rm -f "$BOT_PIDFILE"
-
-    pids="$(pgrep_loop_pids)"
-    n="$(count_pids "$pids")"
-    if [ "$n" -eq 1 ]; then
-        echo "$pids" | sed -n '1p'
-        return 0
-    fi
-    if [ "$n" -gt 1 ]; then
-        wdlog "multiple live loop pids detected: $(echo "$pids" | tr '\n' ' ')"
-        return 2
-    fi
     return 1
 }
 
@@ -66,8 +62,8 @@ cycle_age_minutes() {
 }
 
 poll_interval_seconds() {
-    if [ -f ".env" ]; then
-        awk -F= '/^POLL_INTERVAL_S=/{print $2; exit}' .env 2>/dev/null
+    if [ -f "$ENV_FILE" ]; then
+        awk -F= '/^POLL_INTERVAL_S=/{print $2; exit}' "$ENV_FILE" 2>/dev/null
     fi
 }
 
@@ -105,16 +101,11 @@ graceful_kill() {
 }
 
 wait_for_bot_pid() {
-    local i pid rc
+    local i pid
     for i in 1 2 3 4 5 6 7 8 9 10; do
         pid=""
         if pid="$(authoritative_pid)"; then
             [ -n "$pid" ] && { echo "$pid"; return 0; }
-        else
-            rc=$?
-            if [ "$rc" -eq 2 ]; then
-                return 2
-            fi
         fi
         sleep 1
     done
@@ -150,20 +141,15 @@ if AUTH_PID="$(authoritative_pid)"; then
         exit 0
     fi
 else
-    RC=$?
-    if [ "$RC" -eq 2 ]; then
-        # Multiple live loops detected. Do not make it worse by starting another.
-        exit 0
-    fi
     rm -f "$LAUNCH_PIDFILE" data/loop.pid
 fi
 
 echo "$(date): Starting paper loop" >> "$LOGFILE"
 wdlog "starting paper loop"
 if command -v caffeinate >/dev/null 2>&1; then
-    nohup caffeinate -ims python3 -u main.py --paper --loop >> "$LOGFILE" 2>&1 &
+    nohup caffeinate -ims python3 -u "$MAIN_SCRIPT" --paper --loop >> "$LOGFILE" 2>&1 &
 else
-    nohup python3 -u main.py --paper --loop >> "$LOGFILE" 2>&1 &
+    nohup python3 -u "$MAIN_SCRIPT" --paper --loop >> "$LOGFILE" 2>&1 &
 fi
 LAUNCH_PID=$!
 echo "$LAUNCH_PID" > "$LAUNCH_PIDFILE"

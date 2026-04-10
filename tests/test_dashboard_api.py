@@ -59,12 +59,20 @@ def client(tmp_path, monkeypatch):
     db_path = tmp_path / "bot.db"
     conn = init_db(db_path)
     seed_dashboard_data(conn)
-    monkeypatch.setenv("BOT_DB_PATH", str(db_path))
+    monkeypatch.setenv("BOT_DB_PATH", str(tmp_path / "outside.db"))
     import dashboard.api as api
     importlib.reload(api)
+    monkeypatch.setattr(api, "DB_PATH", str(db_path))
     api.app.config["TESTING"] = True
     with api.app.test_client() as c:
         yield c
+
+
+def test_dashboard_ignores_bot_db_path_env(monkeypatch):
+    monkeypatch.setenv("BOT_DB_PATH", "/tmp/not-the-dashboard-db.db")
+    import dashboard.api as api
+    importlib.reload(api)
+    assert api.DB_PATH != "/tmp/not-the-dashboard-db.db"
 
 
 def test_health(client):

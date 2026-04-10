@@ -2,7 +2,7 @@
 Dashboard API server — Flask micro-server reading from bot.db.
 
 Start with:
-    cd weather_trading_bot
+    cd /path/to/this/repo
     python dashboard/api.py
 
 Then open dashboard/index.html in a browser.
@@ -17,8 +17,11 @@ from contextlib import contextmanager
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
+REPO_ROOT = Path(__file__).resolve().parent.parent
+DATA_DIR = REPO_ROOT / "data"
+
 # Allow running from project root or dashboard/ directory
-sys.path.insert(0, str(Path(__file__).parent.parent))
+sys.path.insert(0, str(REPO_ROOT))
 
 try:
     from flask import Flask, jsonify, request, send_from_directory
@@ -37,12 +40,9 @@ from risk.guards import estimate_portfolio_var95
 from research.autoresearch import recent_autoresearch_summary
 from shared.params import PARAMS
 
-DB_PATH = os.environ.get(
-    "BOT_DB_PATH",
-    str(Path(__file__).parent.parent / "data" / "paper_bot.db"),
-)
+DB_PATH = str(REPO_ROOT / "data" / "paper_bot.db")
 
-_DASHBOARD_DIR = Path(__file__).parent
+_DASHBOARD_DIR = Path(__file__).resolve().parent
 
 
 @app.route("/")
@@ -1194,7 +1194,7 @@ def stale_forecasts_summary():
 def backtest_summary():
     """Return last walk-forward backtest results (read-only, no computation)."""
     import json as _json, os as _os
-    results_path = Path(__file__).parent.parent / "data" / "backtest_results.json"
+    results_path = DATA_DIR / "backtest_results.json"
     try:
         with open(results_path) as f:
             data = _json.load(f)
@@ -1386,7 +1386,7 @@ def eval_replay_status():
     from pathlib import Path as _Path
     import sqlite3 as _sqlite3
 
-    exp_path = _Path("data/experiment_platform.db")
+    exp_path = _Path(DATA_DIR / "experiment_platform.db")
     if not exp_path.exists():
         return jsonify({
             "summary": {},
@@ -1445,7 +1445,7 @@ def health():
 def experiment_platform_status():
     """Returns counts and worker health from experiment_platform.db."""
     from pathlib import Path as _Path
-    p = _Path("data/experiment_platform.db")
+    p = _Path(DATA_DIR / "experiment_platform.db")
     if not p.exists():
         return jsonify({"status": "no_db", "snapshots": 0, "decisions": 0, "worker_status": "dead"})
     import sqlite3 as _sqlite3
@@ -1497,7 +1497,7 @@ def system_inventory():
     """Returns the generated inventory JSON if it exists."""
     from pathlib import Path as _Path
     import json as _json
-    p = _Path("data/system_inventory.json")
+    p = _Path(DATA_DIR / "system_inventory.json")
     if not p.exists():
         return jsonify({"error": "inventory not generated yet, run scripts/generate_system_inventory.py"}), 404
     return jsonify(_json.loads(p.read_text()))

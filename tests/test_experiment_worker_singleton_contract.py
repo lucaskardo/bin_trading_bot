@@ -11,12 +11,13 @@ def test_experiment_worker_has_authoritative_pid_lock():
     assert '_worker_lock_fh = _acquire_worker_lock()' in src
 
 
-def test_experiment_overnight_uses_pgrep_and_cleans_stale_pidfile():
+def test_experiment_overnight_uses_pidfiles_and_cleans_stale_pidfile():
     src = Path("scripts/experiment_overnight.sh").read_text(encoding="utf-8")
-    assert 'pgrep -fo "$WORKER_CMD"' in src
+    assert 'process_matches_script()' in src
+    assert 'pgrep -fo "$WORKER_CMD"' not in src
     assert 'Removing stale experiment worker pidfile' in src
-    assert 'echo "$RUNNING_WORKER_PID" > "$WORKER_PID_FILE"' in src
-    assert 'echo $! > "$WORKER_PID_FILE"' not in src
+    assert 'echo "$NEW_WORKER_PID" > "$WORKER_PID_FILE"' in src or 'echo "$PAPER_PID" > "$BOT_PIDFILE"' in src
+    assert 'WORKER_SCRIPT=' in src
 
 
 def test_experiment_worker_cleans_its_pidfile_on_exit_contract():

@@ -27,9 +27,17 @@ from pathlib import Path
 import requests
 
 from dotenv import load_dotenv
-load_dotenv()
 
-sys.path.insert(0, str(Path(__file__).parent))
+REPO_ROOT = Path(__file__).resolve().parent
+DATA_DIR = REPO_ROOT / "data"
+DOTENV_PATH = REPO_ROOT / ".env"
+BOT_PID_PATH = DATA_DIR / "bot.pid"
+LOOP_PID_PATH = DATA_DIR / "loop.pid"
+HEALTH_PATH = DATA_DIR / "health.json"
+
+load_dotenv(dotenv_path=DOTENV_PATH)
+
+sys.path.insert(0, str(REPO_ROOT))
 
 from shared.params import PARAMS
 from state.db import init_db, assert_db_integrity, migrate_from_json, rotate_backup, DB_PATH
@@ -40,10 +48,10 @@ from risk.reconciliation import reconcile_positions
 _PID_LOCK_FH: "IO[str] | None" = None
 
 # JSONL log path for paper-mode cycle reporting.
-PAPER_RUN_LOG = Path("data/paper_run.jsonl")
+PAPER_RUN_LOG = DATA_DIR / "paper_run.jsonl"
 
 # Separate DB for paper trading — keeps paper data isolated from live DB.
-PAPER_DB_PATH = Path("data/paper_bot.db")
+PAPER_DB_PATH = DATA_DIR / "paper_bot.db"
 
 # Paper-mode parameter overrides — applied in run_once() when paper=True and live=False.
 # Quality-over-quantity: tighter filters to match live trading discipline.
@@ -137,11 +145,11 @@ EVAL_PARAMS_OVERRIDES: dict = {
 def _handle_restart(pid_file: Path | None = None) -> None:
     """Kill any existing instance before starting.
 
-    Reads the PID from pid_file (default: data/bot.pid), sends SIGTERM,
+    Reads the PID from pid_file (default: repo-local data/bot.pid), sends SIGTERM,
     waits briefly, then removes the file. Safe to call even when no pid_file exists.
     """
     if pid_file is None:
-        pid_file = Path("data/bot.pid")
+        pid_file = BOT_PID_PATH
     if not pid_file.exists():
         return
     try:
@@ -159,7 +167,7 @@ def _handle_restart(pid_file: Path | None = None) -> None:
 
 
 def _acquire_pid_lock() -> None:
-    """Acquire an exclusive process-level lock on data/bot.pid and write our PID.
+    """Acquire an exclusive process-level lock on the repo-local bot pidfile.
 
     Raises SystemExit(1) if another instance is already running.
     The lock is held until the process exits (OS releases it automatically).
@@ -169,8 +177,8 @@ def _acquire_pid_lock() -> None:
     if _PID_LOCK_FH is not None:
         return  # already held
 
-    Path("data").mkdir(exist_ok=True)
-    fh = open("data/bot.pid", "w")
+    DATA_DIR.mkdir(exist_ok=True)
+    fh = open(BOT_PID_PATH, "w")
     try:
         fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except (BlockingIOError, OSError):
@@ -189,7 +197,7 @@ def _acquire_pid_lock() -> None:
         except (ValueError, OSError):
             pass
         fh.close()
-        fh = open("data/bot.pid", "w")
+        fh = open(BOT_PID_PATH, "w")
         try:
             fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except (BlockingIOError, OSError):
@@ -638,7 +646,7 @@ def _store_hrrr_forecast(fc: "ModelForecast", conn, source_env: str = "paper") -
 
 def _print_config() -> None:
     """Print active configuration at startup so user knows what's running."""
-    env_exists   = Path(".env").exists()
+    env_exists   = DOTENV_PATH.exists()
     bankroll     = float(os.environ.get("BANKROLL", 1000.0))
     loss_limit   = float(os.environ.get("DAILY_LOSS_LIMIT", 50.0))
     interval     = int(os.environ.get("POLL_INTERVAL_S", 300))
@@ -822,7 +830,7 @@ def run_diagnose() -> None:
     try:
         conn = init_db()
         assert_db_integrity(conn)
-        print(f"  OK  {Path('data/bot.db').resolve()}")
+        print(f"  OK  {DB_PATH}")
     except Exception as exc:
         print(f"  FAIL  {exc}")
 
@@ -1462,7 +1470,7 @@ def _write_cycle_metrics(conn, summary: dict, cycle_number: int) -> None:
     # Write health.json — preserve keys already written by write_heartbeat
     # (e.g. cycle_number, component_health, last_vacuum)
     try:
-        hp = Path("data/health.json")
+        hp = HEALTH_PATH
         existing: dict = {}
         if hp.exists():
             try:
@@ -1482,7 +1490,7 @@ def _write_cycle_metrics(conn, summary: dict, cycle_number: int) -> None:
             "portfolio_value": portfolio_value,
             "errors_count": 0,
         }
-        Path("data").mkdir(exist_ok=True)
+        DATA_DIR.mkdir(exist_ok=True)
         hp.write_text(_json.dumps(health, indent=2))
     except Exception as _exc:
         import logging as _logging_sw; _logging_sw.getLogger(__name__).debug("swallowed exception: %s", _exc)
@@ -1630,7 +1638,7 @@ def autoloop(interval_seconds: int | None = None, paper: bool = True, live: bool
         ledger_cycle = 0
         try:
             import json
-            hp = Path("data/health.json")
+            hp = HEALTH_PATH
             if hp.exists():
                 d = json.loads(hp.read_text())
                 health_cycle = int(d.get("cycle_number", 0) or 0)
@@ -1821,7 +1829,7 @@ def run_health() -> None:
     import json as _json
 
     # Check data/health.json first (most accurate last-cycle information)
-    health_path = Path("data/health.json")
+    health_path = HEALTH_PATH
     if health_path.exists():
         try:
             h = _json.loads(health_path.read_text())
@@ -1848,8 +1856,8 @@ def run_health() -> None:
         except Exception as exc:
             print(f"[health.json parse error: {exc}]")
 
-    pid_path = Path("data/bot.pid")
-    loop_pid_path = Path("data/loop.pid")
+    pid_path = BOT_PID_PATH
+    loop_pid_path = LOOP_PID_PATH
 
     # Check loop process
     for label, ppath in [("Paper loop", loop_pid_path), ("Bot lock", pid_path)]:

@@ -3,7 +3,7 @@
 paper_diagnostic.py — Read-only sanity checks for the paper trading DB.
 
 Usage:
-    python3 scripts/paper_diagnostic.py [--db data/bot.db]
+    python3 scripts/paper_diagnostic.py [--db data/paper_bot.db]
 
 Each check prints [PASS] or [FAIL] with a reason. Summary at end.
 Exit code 0 = all passed, 1 = one or more failures.
@@ -193,7 +193,7 @@ def run_checks(db_path: str) -> bool:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Paper trading DB diagnostics")
-    parser.add_argument("--db", default="data/bot.db", help="Path to SQLite DB")
+    parser.add_argument("--db", default="data/paper_bot.db", help="Path to SQLite DB")
     args = parser.parse_args()
 
     ok = run_checks(args.db)

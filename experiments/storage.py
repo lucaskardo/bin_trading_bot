@@ -23,7 +23,7 @@ from experiments.types import (
     _dumps,
 )
 
-EXPERIMENT_DB_PATH = Path("data/experiment_platform.db")
+EXPERIMENT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "experiment_platform.db"
 _PROD_EXPERIMENT_DB = EXPERIMENT_DB_PATH.resolve()
 
 _local = threading.local()
