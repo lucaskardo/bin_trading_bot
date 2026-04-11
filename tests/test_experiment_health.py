@@ -318,6 +318,253 @@ def test_diagnostic_contamination_check(tmp_path):
         _storage.EXPERIMENT_DB_PATH = old_path
 
 
+def test_gate1_preflight_blocks_when_snapshot_table_missing(tmp_path):
+    import sys
+    sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
+    import experiments.storage as _storage
+    from experiment_diagnostic import build_gate1_preflight_report
+
+    old_path = _storage.EXPERIMENT_DB_PATH
+    try:
+        exp_path = tmp_path / "exp.db"
+        sqlite3.connect(str(exp_path)).close()
+        _storage.EXPERIMENT_DB_PATH = exp_path
+
+        report = build_gate1_preflight_report()
+
+        assert report["classification"] == "BLOCKED"
+        assert report["total_snapshot_rows"] == 0
+        assert report["full_market_observation_rows"] == 0
+        assert any("experiment_snapshots table is missing" in reason for reason in report["reasons"])
+    finally:
+        _storage.EXPERIMENT_DB_PATH = old_path
+
+
+def test_gate1_preflight_reports_full_market_inventory_and_insufficient_sample(tmp_path):
+    import sys
+    sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
+    import experiments.storage as _storage
+    from experiment_diagnostic import build_gate1_preflight_report
+
+    old_path = _storage.EXPERIMENT_DB_PATH
+    try:
+        exp_path = tmp_path / "exp.db"
+        conn = init_experiment_db(exp_path)
+        conn.execute(
+            """INSERT INTO experiment_snapshots
+               (snapshot_id, cycle_number, source_env, code_version, params_hash,
+                params_json, markets_json, forecasts_summary_json, signals_json,
+                official_orders_json, allocations_json, open_positions_json,
+                bankroll, component_health_json, degradation_multiplier, regime,
+                capture_scope, content_hash, created_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (
+                "snap-full-001",
+                1,
+                "paper",
+                "test-code",
+                "hash-1",
+                "{}",
+                '[{"id":"m1","ticker":"TKR-NYC-75","city":"NYC","target_date":"2026-06-01","market_type":"above","high_f":75.0,"market_price":0.42}]',
+                '[{"city":"NYC","target_date":"2026-06-01","model_name":"GFS","predicted_high_f":78.0}]',
+                '[{"ticker":"TKR-NYC-75","city":"NYC","target_date":"2026-06-01","strategy_name":"value_entry","market_type":"above","high_f":75.0,"market_price":0.42,"fair_value":0.55,"edge":0.13,"executable_edge":0.10,"confidence":0.80,"side":"YES"}]',
+                '[{"signal":{"ticker":"TKR-NYC-75"},"size_usd":50.0,"reason_skipped":null,"signal_uid":"sig-1"}]',
+                "{}",
+                "[]",
+                1000.0,
+                "{}",
+                1.0,
+                "STABLE",
+                "full_market_observation",
+                "content-hash-1",
+                "2026-04-09T00:00:00+00:00",
+            ),
+        )
+        conn.commit()
+        conn.close()
+        _storage.EXPERIMENT_DB_PATH = exp_path
+
+        report = build_gate1_preflight_report()
+
+        assert report["classification"] == "INSUFFICIENT"
+        assert report["total_snapshot_rows"] == 1
+        assert report["full_market_observation_rows"] == 1
+        assert report["timestamp_coverage"]["min_created_at"] == "2026-04-09T00:00:00+00:00"
+        assert report["timestamp_coverage"]["max_created_at"] == "2026-04-09T00:00:00+00:00"
+        assert report["cities"] == ["NYC"]
+        assert report["target_dates"] == ["2026-06-01"]
+        assert "city" in report["payload_fields"]["markets"]
+        assert "target_date" in report["payload_fields"]["markets"]
+        assert "predicted_high_f" in report["payload_fields"]["forecasts_summary"]
+        assert any("only 1 full-market rows" in reason for reason in report["reasons"])
+    finally:
+        _storage.EXPERIMENT_DB_PATH = old_path
+
+
+def test_gatea_readiness_reports_not_ready_for_future_only_public_capture(tmp_path):
+    import sys
+    sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
+    import experiments.storage as _storage
+    import experiment_diagnostic as diagnostic
+
+    old_path = _storage.EXPERIMENT_DB_PATH
+    old_paper_path = diagnostic._paper_db_path
+    try:
+        exp_path = tmp_path / "exp.db"
+        conn = init_experiment_db(exp_path)
+        conn.execute(
+            """INSERT INTO experiment_snapshots
+               (snapshot_id, cycle_number, source_env, code_version, params_hash,
+                params_json, markets_json, forecasts_summary_json, signals_json,
+                official_orders_json, allocations_json, open_positions_json,
+                bankroll, component_health_json, degradation_multiplier, regime,
+                capture_scope, content_hash, created_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (
+                "snap-empty-001",
+                999014,
+                "public_capture",
+                "test-code",
+                "hash-empty",
+                "{}",
+                "[]",
+                "[]",
+                "[]",
+                "[]",
+                "{}",
+                "[]",
+                0.0,
+                "{}",
+                1.0,
+                "capture_only",
+                "full_market_observation",
+                "content-hash-empty",
+                "2026-04-10T00:00:00+00:00",
+            ),
+        )
+        conn.execute(
+            """INSERT INTO experiment_snapshots
+               (snapshot_id, cycle_number, source_env, code_version, params_hash,
+                params_json, markets_json, forecasts_summary_json, signals_json,
+                official_orders_json, allocations_json, open_positions_json,
+                bankroll, component_health_json, degradation_multiplier, regime,
+                capture_scope, content_hash, created_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (
+                "snap-public-001",
+                999015,
+                "public_capture",
+                "test-code",
+                "hash-public",
+                "{}",
+                '[{"id":"m1","ticker":"TKR-NYC-75","city":"NYC","target_date":"2099-01-01","market_type":"above","high_f":75.0,"market_price":0.42}]',
+                "[]",
+                "[]",
+                "[]",
+                "{}",
+                "[]",
+                0.0,
+                "{}",
+                1.0,
+                "capture_only",
+                "full_market_observation",
+                "content-hash-public",
+                "2026-04-10T00:05:00+00:00",
+            ),
+        )
+        conn.commit()
+        conn.close()
+
+        _storage.EXPERIMENT_DB_PATH = exp_path
+        diagnostic._paper_db_path = lambda: tmp_path / "paper.db"
+
+        report = diagnostic.build_gatea_readiness_report(today=datetime(2026, 4, 10, tzinfo=timezone.utc).date())
+
+        assert report["classification"] == "NOT_READY"
+        assert report["phase"] == "clean_corpus_gate_a_readiness"
+        assert report["baseline"]["total_public_capture_rows"] == 2
+        assert report["baseline"]["non_empty_public_capture_rows"] == 1
+        assert report["baseline"]["excluded_empty_public_capture_rows"] == 1
+        assert report["baseline"]["earliest_target_date"] == "2099-01-01"
+        assert report["actionable_subset"]["settled_city_date_pairs"] == 0
+        assert "today is 2026-04-10" in report["current_blocker"]
+        assert "settlement_cache" in report["next_allowed_step"]
+    finally:
+        diagnostic._paper_db_path = old_paper_path
+        _storage.EXPERIMENT_DB_PATH = old_path
+
+
+def test_gatea_readiness_reports_ready_when_clean_public_capture_pair_is_settled(tmp_path):
+    import sys
+    sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
+    import experiments.storage as _storage
+    import experiment_diagnostic as diagnostic
+
+    old_path = _storage.EXPERIMENT_DB_PATH
+    old_paper_path = diagnostic._paper_db_path
+    try:
+        exp_path = tmp_path / "exp.db"
+        conn = init_experiment_db(exp_path)
+        conn.execute(
+            """INSERT INTO experiment_snapshots
+               (snapshot_id, cycle_number, source_env, code_version, params_hash,
+                params_json, markets_json, forecasts_summary_json, signals_json,
+                official_orders_json, allocations_json, open_positions_json,
+                bankroll, component_health_json, degradation_multiplier, regime,
+                capture_scope, content_hash, created_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (
+                "snap-public-002",
+                999015,
+                "public_capture",
+                "test-code",
+                "hash-public-ready",
+                "{}",
+                '[{"id":"m1","ticker":"TKR-NYC-75","city":"NYC","target_date":"2026-04-09","market_type":"above","high_f":75.0,"market_price":0.42}]',
+                "[]",
+                "[]",
+                "[]",
+                "{}",
+                "[]",
+                0.0,
+                "{}",
+                1.0,
+                "capture_only",
+                "full_market_observation",
+                "content-hash-public-ready",
+                "2026-04-10T00:05:00+00:00",
+            ),
+        )
+        conn.commit()
+        conn.close()
+
+        paper_path = tmp_path / "paper.db"
+        paper_conn = sqlite3.connect(str(paper_path))
+        paper_conn.execute(
+            "CREATE TABLE settlement_cache (city TEXT, target_date TEXT, actual_high_f REAL)"
+        )
+        paper_conn.execute(
+            "INSERT INTO settlement_cache (city, target_date, actual_high_f) VALUES (?,?,?)",
+            ("NYC", "2026-04-09", 77.0),
+        )
+        paper_conn.commit()
+        paper_conn.close()
+
+        _storage.EXPERIMENT_DB_PATH = exp_path
+        diagnostic._paper_db_path = lambda: paper_path
+
+        report = diagnostic.build_gatea_readiness_report(today=datetime(2026, 4, 10, tzinfo=timezone.utc).date())
+
+        assert report["classification"] == "READY"
+        assert report["actionable_subset"]["settled_city_date_pairs"] == 1
+        assert report["actionable_subset"]["pairs"] == [{"city": "NYC", "target_date": "2026-04-09"}]
+        assert report["current_blocker"] is None
+        assert "city-to-station mapping" in report["next_allowed_step"]
+    finally:
+        diagnostic._paper_db_path = old_paper_path
+        _storage.EXPERIMENT_DB_PATH = old_path
+
+
 def test_diagnostic_repair(tmp_path):
     """Corrupt file → self_heal_db → DB valid (tests repair logic directly)."""
     path = tmp_path / "repair_test.db"
