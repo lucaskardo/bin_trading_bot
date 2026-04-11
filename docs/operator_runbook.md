@@ -28,8 +28,8 @@
 
 - Phase: `clean_corpus_gate_a_readiness`
 - Clean-corpus rule: prefer `source_env='public_capture'`; exclude `markets_json='[]'`; legacy fallback only if needed with `capture_scope='full_market_observation'`, `cycle_number >= 999011`, `markets_json != '[]'`
-- Current blocker: clean `public_capture` rows have matured target dates, but no matching settled city/date pair exists in `paper_bot.db:settlement_cache` yet; as of `2026-04-11`, clean public-capture target dates span `2026-04-11` to `2026-04-13`
-- Next allowed step: fetch official settlement truth for the matured clean `public_capture` city/date pairs, populate `paper_bot.db:settlement_cache`, and rerun `python scripts/experiment_diagnostic.py --gatea-readiness --json`
+- Current blocker: no clean `public_capture` city/date pair has reached settlement time yet; as of `2026-04-11`, the clean public-capture target dates start at `2026-04-11`
+- Next allowed step: after the first clean `public_capture` target date passes, populate `paper_bot.db:settlement_cache` for the matching city/date pairs and rerun `python scripts/experiment_diagnostic.py --gatea-readiness --json`
 
 ## Incident handling
 

@@ -494,6 +494,66 @@ def test_gatea_readiness_reports_not_ready_for_future_only_public_capture(tmp_pa
         _storage.EXPERIMENT_DB_PATH = old_path
 
 
+def test_gatea_readiness_treats_target_date_equal_to_today_as_not_yet_settled(tmp_path):
+    import sys
+    sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
+    import experiments.storage as _storage
+    import experiment_diagnostic as diagnostic
+
+    old_path = _storage.EXPERIMENT_DB_PATH
+    old_paper_path = diagnostic._paper_db_path
+    try:
+        exp_path = tmp_path / "exp.db"
+        conn = init_experiment_db(exp_path)
+        conn.execute(
+            """INSERT INTO experiment_snapshots
+               (snapshot_id, cycle_number, source_env, code_version, params_hash,
+                params_json, markets_json, forecasts_summary_json, signals_json,
+                official_orders_json, allocations_json, open_positions_json,
+                bankroll, component_health_json, degradation_multiplier, regime,
+                capture_scope, content_hash, created_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (
+                "snap-public-same-day",
+                999015,
+                "public_capture",
+                "test-code",
+                "hash-public-same-day",
+                "{}",
+                '[{"id":"m1","ticker":"TKR-NYC-75","city":"NYC","target_date":"2026-04-10","market_type":"above","high_f":75.0,"market_price":0.42}]',
+                "[]",
+                "[]",
+                "[]",
+                "{}",
+                "[]",
+                0.0,
+                "{}",
+                1.0,
+                "capture_only",
+                "full_market_observation",
+                "content-hash-public-same-day",
+                "2026-04-10T00:05:00+00:00",
+            ),
+        )
+        conn.commit()
+        conn.close()
+
+        _storage.EXPERIMENT_DB_PATH = exp_path
+        diagnostic._paper_db_path = lambda: tmp_path / "paper.db"
+
+        report = diagnostic.build_gatea_readiness_report(
+            today=datetime(2026, 4, 10, tzinfo=timezone.utc).date()
+        )
+
+        assert report["classification"] == "NOT_READY"
+        assert report["actionable_subset"]["settled_city_date_pairs"] == 0
+        assert "No clean `public_capture` city/date pair has reached settlement time yet" in report["current_blocker"]
+        assert "today is 2026-04-10" in report["current_blocker"]
+    finally:
+        diagnostic._paper_db_path = old_paper_path
+        _storage.EXPERIMENT_DB_PATH = old_path
+
+
 def test_gatea_readiness_reports_ready_when_clean_public_capture_pair_is_settled(tmp_path):
     import sys
     sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))

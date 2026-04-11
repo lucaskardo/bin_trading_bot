@@ -315,7 +315,7 @@ def build_gatea_readiness_report(today: date | None = None) -> dict:
             return report
 
         clean_target_dates = [
-            item["target_date"] for item in baseline["city_date_pairs"] if item["target_date"] <= current_day
+            item["target_date"] for item in baseline["city_date_pairs"] if item["target_date"] < current_day
         ]
         if not clean_target_dates:
             report["current_blocker"] = (
