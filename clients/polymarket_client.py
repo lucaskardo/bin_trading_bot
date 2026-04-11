@@ -70,6 +70,14 @@ _PM_OR_HIGHER = re.compile(r"(-?\d+(?:\.\d+)?)\s*°?[FC]?\s+or\s+higher", re.I)
 _PM_OR_LOWER  = re.compile(r"(-?\d+(?:\.\d+)?)\s*°?[FC]?\s+or\s+lower", re.I)
 _PM_RANGE     = re.compile(r"(-?\d+(?:\.\d+)?)\s*-\s*(-?\d+(?:\.\d+)?)\s*°?[FC]", re.I)
 _CELSIUS_RE   = re.compile(r"°C|degrees?\s*C(?:elsius)?", re.I)
+_TEMP_CONTEXT_RE = re.compile(
+    r"(?:temperature|temp\b|high(?:est)?\b|low(?:est)?\b|°\s*[FC]|degrees?\s*[FC]?)",
+    re.I,
+)
+_NON_TEMP_CONTEXT_RE = re.compile(
+    r"(?:snow(?:fall)?|rain(?:fall)?|precip(?:itation)?|snow depth|wind(?:speed)?|gusts?|humidity)",
+    re.I,
+)
 
 
 def _c_to_f(c: float) -> float:
@@ -174,6 +182,13 @@ def _parse_market(market: dict, event: dict) -> Optional[dict[str, Any]]:
     question = market.get("question") or event.get("title") or ""
     description = market.get("description") or ""
     full_text = f"{question} {description}"
+
+    # Weather-tagged feeds can include non-temperature contracts (for example,
+    # precipitation amounts). Gate A needs temperature bin semantics only.
+    if _NON_TEMP_CONTEXT_RE.search(full_text):
+        return None
+    if not _TEMP_CONTEXT_RE.search(full_text):
+        return None
 
     city = _extract_city(full_text)
     if not city:

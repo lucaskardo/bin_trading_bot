@@ -296,9 +296,11 @@ class TestPolymarketParseMarketIntegration:
         return {"title": title, "description": ""}
 
     def _market(self, question="Will NYC high exceed 75°F on June 15, 2026?",
-                yes_price="0.40", outcome_prices=None, token_id=None) -> dict:
+                yes_price="0.40", outcome_prices=None, token_id=None,
+                description="") -> dict:
         return {
             "question": question,
+            "description": description,
             "outcomePrices": outcome_prices or [yes_price, str(1 - float(yes_price))],
             "clobTokenIds": [token_id or "tok_yes", "tok_no"],
             "active": True,
@@ -360,3 +362,28 @@ class TestPolymarketParseMarketIntegration:
         result = poly_parse_market(market, event)
         if result is not None:
             assert result["exchange"] == "polymarket"
+
+    def test_non_temperature_contract_is_skipped(self):
+        event = self._event("New York City weather market on May 1, 2026")
+        market = self._market(
+            question="Will New York City get 0.1 inches of rain on May 1, 2026?",
+            yes_price="0.60",
+        )
+        result = poly_parse_market(market, event)
+        assert result is None
+
+    def test_snowfall_first_market_is_skipped(self):
+        event = self._event("Where will it snow first?")
+        market = self._market(
+            question="Will Chicago record the first snowfall?",
+            yes_price="0.01",
+            description=(
+                "This market will resolve according to the first listed city that records "
+                "a daily snowfall of at least 0.1 inches. If no qualifying snowfall occurs "
+                "by May 1, 2026, 11:59 PM ET, this market resolves to Other. "
+                "Relevant locations include Central Park (New York City), Detroit, Chicago "
+                "O'Hare, and St. Louis."
+            ),
+        )
+        result = poly_parse_market(market, event)
+        assert result is None
