@@ -10,18 +10,21 @@ Then open dashboard/index.html in a browser.
 
 from __future__ import annotations
 
-import os
+import json
 import sqlite3
 import sys
 from contextlib import contextmanager
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
+from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = REPO_ROOT / "data"
+SCRIPTS_DIR = REPO_ROOT / "scripts"
 
 # Allow running from project root or dashboard/ directory
 sys.path.insert(0, str(REPO_ROOT))
+sys.path.insert(0, str(SCRIPTS_DIR))
 
 try:
     from flask import Flask, jsonify, request, send_from_directory
@@ -39,6 +42,8 @@ app.config["JSON_SORT_KEYS"] = False
 from risk.guards import estimate_portfolio_var95
 from research.autoresearch import recent_autoresearch_summary
 from shared.params import PARAMS
+import experiment_diagnostic
+import populate_gatea_truth
 
 DB_PATH = str(REPO_ROOT / "data" / "paper_bot.db")
 
@@ -91,6 +96,411 @@ def _one(query: str, params: tuple = ()) -> dict:
             return dict(row) if row else {}
     except Exception as exc:
         return {"error": str(exc)}
+
+
+def _open_readonly_connection(db_path: Path) -> sqlite3.Connection:
+    conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=0.25)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def _readonly_rows(db_path: Path, query: str, params: tuple = ()) -> list[dict[str, Any]]:
+    conn = _open_readonly_connection(db_path)
+    try:
+        return [dict(row) for row in conn.execute(query, params).fetchall()]
+    finally:
+        conn.close()
+
+
+def _readonly_one(db_path: Path, query: str, params: tuple = ()) -> dict[str, Any]:
+    conn = _open_readonly_connection(db_path)
+    try:
+        row = conn.execute(query, params).fetchone()
+        return dict(row) if row else {}
+    finally:
+        conn.close()
+
+
+def _parse_iso_datetime(value: str | None) -> datetime | None:
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=timezone.utc)
+    return parsed
+
+
+def _latest_timestamp(*values: str | None) -> str | None:
+    stamped = [(parsed, raw) for raw in values if (parsed := _parse_iso_datetime(raw))]
+    if not stamped:
+        return None
+    return max(stamped, key=lambda item: item[0])[1]
+
+
+def _freshness_snapshot(timestamp: str | None) -> dict[str, Any]:
+    parsed = _parse_iso_datetime(timestamp)
+    if not parsed:
+        return {"label": "unknown", "age_minutes": None, "stale": True}
+
+    age_minutes = round((datetime.now(timezone.utc) - parsed).total_seconds() / 60.0, 1)
+    if age_minutes <= 30:
+        label = "fresh"
+    elif age_minutes <= 180:
+        label = "aging"
+    else:
+        label = "stale"
+    return {"label": label, "age_minutes": age_minutes, "stale": label == "stale"}
+
+
+def _safe_markets(raw: str | None) -> list[dict[str, Any]]:
+    if not raw:
+        return []
+    try:
+        payload = json.loads(raw)
+    except Exception:
+        return []
+    if not isinstance(payload, list):
+        return []
+    return [item for item in payload if isinstance(item, dict)]
+
+
+@contextmanager
+def _diagnostic_db_paths(experiment_db_path: Path, paper_db_path: Path):
+    original_experiment_db = experiment_diagnostic._exp_storage.EXPERIMENT_DB_PATH
+    original_paper_db_path = experiment_diagnostic._paper_db_path
+    experiment_diagnostic._exp_storage.EXPERIMENT_DB_PATH = experiment_db_path
+    experiment_diagnostic._paper_db_path = lambda: paper_db_path
+    try:
+        yield
+    finally:
+        experiment_diagnostic._exp_storage.EXPERIMENT_DB_PATH = original_experiment_db
+        experiment_diagnostic._paper_db_path = original_paper_db_path
+
+
+def _collection_snapshot(experiment_db_path: Path) -> tuple[dict[str, Any], list[dict[str, str]]]:
+    payload: dict[str, Any] = {
+        "experiment_db_path": str(experiment_db_path),
+        "total_full_market_observation_rows": 0,
+        "public_capture_rows": 0,
+        "non_empty_public_capture_rows": 0,
+        "excluded_empty_public_capture_rows": 0,
+        "latest_public_capture_cycle": None,
+        "latest_public_capture_market_count": 0,
+        "latest_public_capture_created_at": None,
+        "latest_snapshot_created_at": None,
+        "clean_target_date_range": {"start": None, "end": None},
+        "source_env_breakdown": {},
+        "distinct_clean_city_date_pairs": 0,
+        "distinct_clean_cities": 0,
+        "distinct_clean_target_dates": 0,
+        "city_date_coverage_summary": "No clean public_capture rows yet.",
+    }
+    warnings: list[dict[str, str]] = []
+
+    if not experiment_db_path.exists():
+        warnings.append(
+            {
+                "code": "experiment_db_missing",
+                "severity": "critical",
+                "message": f"Experiment DB is missing at {experiment_db_path}.",
+            }
+        )
+        return payload, warnings
+
+    try:
+        rows = _readonly_rows(
+            experiment_db_path,
+            "SELECT cycle_number, source_env, capture_scope, markets_json, created_at "
+            "FROM experiment_snapshots ORDER BY created_at ASC, cycle_number ASC",
+        )
+    except sqlite3.OperationalError as exc:
+        warnings.append(
+            {
+                "code": "experiment_db_locked",
+                "severity": "critical",
+                "message": f"Experiment DB could not be read: {exc}",
+            }
+        )
+        return payload, warnings
+
+    payload["total_full_market_observation_rows"] = sum(
+        1 for row in rows if row.get("capture_scope") == "full_market_observation"
+    )
+    payload["source_env_breakdown"] = {}
+    for row in rows:
+        key = str(row.get("source_env") or "unknown")
+        payload["source_env_breakdown"][key] = payload["source_env_breakdown"].get(key, 0) + 1
+
+    public_rows = [row for row in rows if row.get("source_env") == "public_capture"]
+    clean_rows = [row for row in public_rows if row.get("markets_json") != "[]"]
+    latest_public_row = public_rows[-1] if public_rows else None
+
+    payload["public_capture_rows"] = len(public_rows)
+    payload["non_empty_public_capture_rows"] = len(clean_rows)
+    payload["excluded_empty_public_capture_rows"] = len(public_rows) - len(clean_rows)
+    payload["latest_snapshot_created_at"] = rows[-1]["created_at"] if rows else None
+
+    if latest_public_row:
+        latest_markets = _safe_markets(latest_public_row.get("markets_json"))
+        payload["latest_public_capture_cycle"] = latest_public_row.get("cycle_number")
+        payload["latest_public_capture_market_count"] = len(latest_markets)
+        payload["latest_public_capture_created_at"] = latest_public_row.get("created_at")
+
+    clean_pairs: set[tuple[str, str]] = set()
+    clean_cities: set[str] = set()
+    clean_dates: set[str] = set()
+    for row in clean_rows:
+        for market in _safe_markets(row.get("markets_json")):
+            city = market.get("city")
+            target_date = market.get("target_date")
+            if city:
+                clean_cities.add(str(city))
+            if target_date:
+                clean_dates.add(str(target_date))
+            if city and target_date:
+                clean_pairs.add((str(city), str(target_date)))
+
+    payload["distinct_clean_city_date_pairs"] = len(clean_pairs)
+    payload["distinct_clean_cities"] = len(clean_cities)
+    payload["distinct_clean_target_dates"] = len(clean_dates)
+    payload["clean_target_date_range"] = {
+        "start": min(clean_dates) if clean_dates else None,
+        "end": max(clean_dates) if clean_dates else None,
+    }
+    if clean_pairs:
+        payload["city_date_coverage_summary"] = (
+            f"{len(clean_pairs)} clean city/date pairs across {len(clean_cities)} cities "
+            f"and {len(clean_dates)} target dates."
+        )
+
+    return payload, warnings
+
+
+def _paper_activity_snapshot(paper_db_path: Path) -> tuple[dict[str, Any], list[dict[str, str]]]:
+    payload: dict[str, Any] = {
+        "paper_db_path": str(paper_db_path),
+        "latest_cycle": None,
+        "latest_decision_audit_at": None,
+        "settlement_cache_rows": 0,
+    }
+    warnings: list[dict[str, str]] = []
+
+    if not paper_db_path.exists():
+        warnings.append(
+            {
+                "code": "paper_db_missing",
+                "severity": "critical",
+                "message": f"Paper DB is missing at {paper_db_path}.",
+            }
+        )
+        return payload, warnings
+
+    try:
+        payload["latest_cycle"] = _readonly_one(
+            paper_db_path,
+            "SELECT cycle_number, run_type, status, started_at, ended_at, notes "
+            "FROM cycle_ledger ORDER BY started_at DESC LIMIT 1",
+        ) or None
+        payload["latest_decision_audit_at"] = _readonly_one(
+            paper_db_path,
+            "SELECT MAX(created_at) AS latest_created_at FROM decision_audit",
+        ).get("latest_created_at")
+        payload["settlement_cache_rows"] = int(
+            (_readonly_one(
+                paper_db_path,
+                "SELECT COUNT(*) AS count FROM settlement_cache",
+            ).get("count") or 0)
+        )
+    except sqlite3.OperationalError as exc:
+        warnings.append(
+            {
+                "code": "paper_db_locked",
+                "severity": "critical",
+                "message": f"Paper DB could not be read: {exc}",
+            }
+        )
+    return payload, warnings
+
+
+def _operator_dashboard_payload() -> dict[str, Any]:
+    experiment_db_path = DATA_DIR / "experiment_platform.db"
+    paper_db_path = Path(DB_PATH)
+
+    collection, collection_warnings = _collection_snapshot(experiment_db_path)
+    paper_activity, paper_warnings = _paper_activity_snapshot(paper_db_path)
+
+    with _diagnostic_db_paths(experiment_db_path, paper_db_path):
+        gate_minus_1 = experiment_diagnostic.build_gate1_preflight_report()
+        gate_a = experiment_diagnostic.build_gatea_readiness_report()
+
+    truth_plan = populate_gatea_truth.build_population_plan(
+        experiment_db_path=experiment_db_path,
+        paper_db_path=paper_db_path,
+    )
+
+    latest_cycle_started_at = None
+    if paper_activity.get("latest_cycle"):
+        latest_cycle_started_at = paper_activity["latest_cycle"].get("started_at")
+    last_updated = _latest_timestamp(
+        collection.get("latest_snapshot_created_at"),
+        collection.get("latest_public_capture_created_at"),
+        latest_cycle_started_at,
+        paper_activity.get("latest_decision_audit_at"),
+    )
+    freshness = _freshness_snapshot(collection.get("latest_public_capture_created_at") or last_updated)
+
+    warnings = [*collection_warnings, *paper_warnings]
+    if collection["excluded_empty_public_capture_rows"] > 0:
+        warnings.append(
+            {
+                "code": "excluded_empty_public_capture_rows",
+                "severity": "warn",
+                "message": (
+                    f"{collection['excluded_empty_public_capture_rows']} public_capture row(s) "
+                    "were excluded because markets_json was empty."
+                ),
+            }
+        )
+    if collection["non_empty_public_capture_rows"] < 10:
+        warnings.append(
+            {
+                "code": "sparse_clean_corpus",
+                "severity": "warn",
+                "message": (
+                    f"Only {collection['non_empty_public_capture_rows']} non-empty clean public_capture "
+                    "row(s) exist; Gate A still has a sparse corpus."
+                ),
+            }
+        )
+    if freshness["stale"]:
+        warnings.append(
+            {
+                "code": "stale_public_capture",
+                "severity": "warn",
+                "message": "Latest public_capture data is stale relative to the operator freshness window.",
+            }
+        )
+    if truth_plan.get("selection_source") != "public_capture":
+        warnings.append(
+            {
+                "code": "fallback_in_use",
+                "severity": "warn",
+                "message": "Legacy fallback corpus would be used because clean public_capture rows are unavailable.",
+            }
+        )
+    contradictions: list[str] = []
+    actionable_subset = gate_a["actionable_subset"]["settled_city_date_pairs"] > 0
+    if gate_a["classification"] == "READY" and not actionable_subset:
+        contradictions.append("Gate A is marked READY without an actionable settled subset.")
+    if gate_a["classification"] != "READY" and actionable_subset:
+        contradictions.append("Gate A is blocked even though an actionable settled subset exists.")
+    if contradictions:
+        warnings.append(
+            {
+                "code": "gate_status_contradiction",
+                "severity": "critical",
+                "message": " ".join(contradictions),
+            }
+        )
+
+    if any(item["severity"] == "critical" for item in warnings):
+        overall_status = "BLOCKED"
+    elif gate_a["classification"] == "READY":
+        overall_status = "READY"
+    elif truth_plan["eligible_pair_count"] > 0:
+        overall_status = "WAITING_FOR_TRUTH_POPULATION"
+    elif collection["non_empty_public_capture_rows"] == 0:
+        overall_status = "WAITING_FOR_CLEAN_CORPUS"
+    else:
+        overall_status = "WAITING_FOR_SETTLEMENT_TIME"
+
+    next_operator_command = "python3 scripts/populate_gatea_truth.py --write --json"
+    if gate_a["classification"] == "READY":
+        one_line_explanation = (
+            "Clean public_capture data has a settled subset and Gate A can advance to manual audit."
+        )
+        exact_next_event = gate_a["next_allowed_step"]
+    elif truth_plan["eligible_pair_count"] > 0:
+        one_line_explanation = (
+            "At least one clean city/date pair is mature, but settlement truth still needs to be populated."
+        )
+        exact_next_event = f"Run `{next_operator_command}` to write settlement truth for matured clean pairs."
+    elif collection["non_empty_public_capture_rows"] == 0:
+        one_line_explanation = (
+            "The collector is still waiting for the first non-empty public_capture snapshot."
+        )
+        exact_next_event = (
+            "Wait for a non-empty public_capture row, then rerun the Gate A diagnostic before writing truth."
+        )
+    else:
+        one_line_explanation = (
+            "The collector has clean public data, but every clean target date is still at or after today UTC."
+        )
+        exact_next_event = (
+            "Wait until at least one clean public_capture target_date is earlier than today UTC, "
+            f"then run `{next_operator_command}`."
+        )
+
+    gate_pipeline = {
+        "gate_minus_1_status": gate_minus_1["classification"],
+        "gate_minus_1_reasons": gate_minus_1["reasons"],
+        "gate_a_status": gate_a["classification"],
+        "settlement_cache_rows": gate_a["settlement_status"]["settlement_cache_rows"],
+        "classified_decision_count": gate_a["decision_status"]["settled_decision_rows"],
+        "total_decision_count": gate_a["decision_status"]["decision_rows"],
+        "actionable_settled_subset_exists": actionable_subset,
+        "actionable_settled_pairs": gate_a["actionable_subset"]["pairs"],
+        "plain_english_status": gate_a["current_blocker"] or "Gate A is ready for inspection.",
+    }
+
+    truth_settlement = {
+        "maturity_rule": "A clean pair is mature only when target_date is earlier than today UTC.",
+        "selection_source": truth_plan["selection_source"],
+        "candidate_pair_count": truth_plan["candidate_pair_count"],
+        "eligible_pair_count": truth_plan["eligible_pair_count"],
+        "missing_pair_count": truth_plan["missing_pair_count"],
+        "existing_settlement_pair_count": truth_plan["existing_settlement_pair_count"],
+        "any_clean_pair_mature": truth_plan["eligible_pair_count"] > 0,
+        "settlement_truth_exists": gate_a["settlement_status"]["settled_rows"] > 0,
+        "exact_next_event": exact_next_event,
+    }
+
+    return {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "hero": {
+            "current_phase": gate_a["phase"],
+            "overall_status": overall_status,
+            "current_blocker": gate_a["current_blocker"],
+            "next_allowed_step": gate_a["next_allowed_step"],
+            "last_updated": last_updated,
+            "one_line_explanation": one_line_explanation,
+        },
+        "collection_corpus": collection,
+        "gate_pipeline": gate_pipeline,
+        "recent_activity": {
+            "latest_snapshot_at": collection["latest_snapshot_created_at"],
+            "latest_public_capture_snapshot": {
+                "cycle_number": collection["latest_public_capture_cycle"],
+                "created_at": collection["latest_public_capture_created_at"],
+                "market_count": collection["latest_public_capture_market_count"],
+            },
+            "latest_paper_cycle": paper_activity.get("latest_cycle"),
+            "latest_decision_audit_at": paper_activity.get("latest_decision_audit_at"),
+            "freshness": freshness,
+            "city_date_coverage_summary": collection["city_date_coverage_summary"],
+        },
+        "truth_settlement": truth_settlement,
+        "warnings": warnings,
+        "secondary_details": {
+            "clean_corpus_rule": gate_a["clean_corpus_rule"],
+            "gate_minus_1": gate_minus_1,
+            "gate_a": gate_a,
+            "truth_population_plan": truth_plan,
+        },
+    }
 
 
 # --------------------------------------------------------------------------- #
@@ -246,6 +656,11 @@ def operator_brief():
         "stale_sources": len(stale_sources),
         "stale_source_models": [s.get("model_name") for s in stale_sources],
     })
+
+
+@app.route("/api/operator_dashboard")
+def operator_dashboard():
+    return jsonify(_operator_dashboard_payload())
 
 
 @app.route("/api/refresh", methods=["POST", "GET"])
@@ -1503,17 +1918,17 @@ def system_inventory():
     return jsonify(_json.loads(p.read_text()))
 
 
-def run(port: int = 5001, debug: bool = False) -> None:
+def run(port: int = 6969, debug: bool = False) -> None:
     print(f"[dashboard] API server running on http://localhost:{port}")
     print(f"[dashboard] Reading from: {DB_PATH}")
-    print(f"[dashboard] Open dashboard/index.html in your browser")
+    print("[dashboard] Open http://localhost:{port}/ in your browser".format(port=port))
     app.run(host="0.0.0.0", port=port, debug=debug)
 
 
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
-    parser.add_argument("--port", type=int, default=5001)
+    parser.add_argument("--port", type=int, default=6969)
     parser.add_argument("--debug", action="store_true")
     args = parser.parse_args()
     run(port=args.port, debug=args.debug)

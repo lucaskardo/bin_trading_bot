@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import importlib
 import os
+import sqlite3
 from pathlib import Path
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -54,15 +56,100 @@ def seed_dashboard_data(conn):
     conn.commit()
 
 
+def seed_experiment_dashboard_data(db_path: Path) -> None:
+    today = datetime.now(timezone.utc).date()
+    tomorrow = today + timedelta(days=1)
+    later = today + timedelta(days=2)
+
+    conn = sqlite3.connect(db_path)
+    conn.execute(
+        """
+        CREATE TABLE experiment_snapshots (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            cycle_number INTEGER,
+            source_env TEXT,
+            capture_scope TEXT,
+            markets_json TEXT,
+            forecasts_summary_json TEXT,
+            signals_json TEXT,
+            official_orders_json TEXT,
+            created_at TEXT
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE experiment_decisions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            classification TEXT,
+            created_at TEXT
+        )
+        """
+    )
+    conn.execute(
+        """
+        INSERT INTO experiment_snapshots
+            (cycle_number, source_env, capture_scope, markets_json, forecasts_summary_json, signals_json, official_orders_json, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            999100,
+            "public_capture",
+            "full_market_observation",
+            "[]",
+            "[]",
+            "[]",
+            "[]",
+            datetime.now(timezone.utc).isoformat(),
+        ),
+    )
+    conn.execute(
+        """
+        INSERT INTO experiment_snapshots
+            (cycle_number, source_env, capture_scope, markets_json, forecasts_summary_json, signals_json, official_orders_json, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            999101,
+            "public_capture",
+            "full_market_observation",
+            (
+                "["
+                f'{{"city":"NYC","target_date":"{tomorrow.isoformat()}","ticker":"PM-NYC","market_type":"above","high_f":80,"market_price":0.4}},'
+                f'{{"city":"BOS","target_date":"{later.isoformat()}","ticker":"PM-BOS","market_type":"above","high_f":70,"market_price":0.3}}'
+                "]"
+            ),
+            (
+                "["
+                f'{{"city":"NYC","target_date":"{tomorrow.isoformat()}","predicted_high_f":81.2}},'
+                f'{{"city":"BOS","target_date":"{later.isoformat()}","predicted_high_f":69.5}}'
+                "]"
+            ),
+            "[]",
+            "[]",
+            datetime.now(timezone.utc).isoformat(),
+        ),
+    )
+    conn.execute(
+        "INSERT INTO experiment_decisions (classification, created_at) VALUES (?, ?)",
+        (None, datetime.now(timezone.utc).isoformat()),
+    )
+    conn.commit()
+    conn.close()
+
+
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     db_path = tmp_path / "bot.db"
+    experiment_db_path = tmp_path / "experiment_platform.db"
     conn = init_db(db_path)
     seed_dashboard_data(conn)
+    seed_experiment_dashboard_data(experiment_db_path)
     monkeypatch.setenv("BOT_DB_PATH", str(tmp_path / "outside.db"))
     import dashboard.api as api
     importlib.reload(api)
     monkeypatch.setattr(api, "DB_PATH", str(db_path))
+    monkeypatch.setattr(api, "DATA_DIR", tmp_path)
     api.app.config["TESTING"] = True
     with api.app.test_client() as c:
         yield c
@@ -164,3 +251,19 @@ def test_autoresearch_status_endpoint(client):
     assert r.status_code == 200
     assert "promoted_params" in data
     assert "avg_brier" in data
+
+
+def test_operator_dashboard_endpoint(client):
+    r = client.get("/api/operator_dashboard")
+    data = r.get_json()
+    assert r.status_code == 200
+    assert data["hero"]["current_phase"] == "clean_corpus_gate_a_readiness"
+    assert data["hero"]["overall_status"] == "WAITING_FOR_SETTLEMENT_TIME"
+    assert data["collection_corpus"]["public_capture_rows"] == 2
+    assert data["collection_corpus"]["non_empty_public_capture_rows"] == 1
+    assert data["collection_corpus"]["excluded_empty_public_capture_rows"] == 1
+    assert data["gate_pipeline"]["gate_minus_1_status"] == "INSUFFICIENT"
+    assert data["truth_settlement"]["any_clean_pair_mature"] is False
+    assert "python3 scripts/populate_gatea_truth.py --write --json" in data["truth_settlement"]["exact_next_event"]
+    warning_codes = {item["code"] for item in data["warnings"]}
+    assert "excluded_empty_public_capture_rows" in warning_codes

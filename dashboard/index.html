@@ -1,1754 +1,461 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Weather Trading Bot</title>
-  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
-  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
-  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Weather Bin Bot Operator Dashboard</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0f1117; color: #e2e8f0; min-height: 100vh; }
-    .header { background: #1a1d2e; border-bottom: 1px solid #2d3748; padding: 16px 24px; display: flex; align-items: center; gap: 16px; }
-    .header h1 { font-size: 20px; font-weight: 700; color: #63b3ed; }
-    .badge { background: #2d3748; color: #68d391; padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; }
-    .badge.live { background: #22543d; color: #68d391; }
-    .badge.paper { background: #2a4365; color: #90cdf4; }
-    .tabs { display: flex; background: #1a1d2e; border-bottom: 1px solid #2d3748; padding: 0 24px; gap: 4px; }
-    .tab { padding: 12px 20px; cursor: pointer; border-bottom: 3px solid transparent; font-size: 14px; color: #718096; transition: all 0.15s; }
-    .tab:hover { color: #e2e8f0; }
-    .tab.active { color: #63b3ed; border-bottom-color: #63b3ed; font-weight: 600; }
-    .content { padding: 24px; max-width: 1400px; margin: 0 auto; }
-    .grid { display: grid; gap: 16px; }
-    .grid-2 { grid-template-columns: repeat(2, 1fr); }
-    .grid-3 { grid-template-columns: repeat(3, 1fr); }
-    .grid-4 { grid-template-columns: repeat(4, 1fr); }
-    .card { background: #1a1d2e; border: 1px solid #2d3748; border-radius: 10px; padding: 20px; }
-    .card h3 { font-size: 13px; color: #718096; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 12px; }
-    .stat-value { font-size: 28px; font-weight: 700; color: #e2e8f0; }
-    .stat-sub { font-size: 12px; color: #718096; margin-top: 4px; }
-    .pos { color: #68d391; }
-    .neg { color: #fc8181; }
-    .neutral { color: #90cdf4; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th { text-align: left; padding: 8px 12px; color: #718096; font-weight: 500; border-bottom: 1px solid #2d3748; font-size: 12px; text-transform: uppercase; }
-    td { padding: 8px 12px; border-bottom: 1px solid #1e2433; vertical-align: middle; }
-    tr:hover td { background: #222640; }
-    .tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
-    .tag.won { background: #22543d; color: #68d391; }
-    .tag.lost { background: #742a2a; color: #fc8181; }
-    .tag.open { background: #2a4365; color: #90cdf4; }
-    .tag.shadow { background: #44337a; color: #d6bcfa; }
-    .tag.promoted { background: #1a365d; color: #63b3ed; }
-    .tag.pending { background: #2d3748; color: #a0aec0; }
-    .loading { color: #718096; font-size: 14px; text-align: center; padding: 40px; }
-    .error-msg { color: #fc8181; font-size: 13px; padding: 8px; background: #742a2a22; border-radius: 6px; }
-    .refresh-btn { margin-left: auto; background: #2d3748; color: #90cdf4; border: none; padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; }
-    .refresh-btn:hover { background: #4a5568; }
-    .bar-container { display: flex; align-items: center; gap: 8px; }
-    .bar { height: 8px; border-radius: 4px; background: #2d3748; flex: 1; overflow: hidden; }
-    .bar-fill { height: 100%; border-radius: 4px; transition: width 0.3s; }
-    .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-    .section-header h2 { font-size: 16px; font-weight: 600; }
-    .pill { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:600; }
-    .pill.good { background:#1f4d36; color:#9ae6b4; }
-    .pill.warn { background:#5a3b12; color:#f6ad55; }
-    .pill.bad { background:#5b1d1d; color:#feb2b2; }
-    .subtle { color:#94a3b8; font-size:12px; }
-    .clickable { cursor:pointer; }
-    .clickable:hover td { background:#2a3150; }
-    .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,0.6); display:flex; align-items:center; justify-content:center; padding:16px; z-index:1000; }
-    .modal { width:min(760px, 100%); max-height:90vh; overflow:auto; background:#151a2c; border:1px solid #334155; border-radius:14px; padding:20px; box-shadow:0 10px 30px rgba(0,0,0,0.35); }
-    .btn { background:#2563eb; color:#fff; border:none; padding:8px 14px; border-radius:8px; cursor:pointer; font-size:13px; }
-    .btn.secondary { background:#334155; color:#cbd5e1; }
-    .input { background:#0f172a; color:#e2e8f0; border:1px solid #334155; border-radius:8px; padding:8px 10px; font-size:13px; }
+    :root {
+      --bg: #f4efe4;
+      --surface: rgba(255, 250, 242, 0.92);
+      --surface-strong: #fffdf8;
+      --ink: #1e1f1a;
+      --muted: #5c5c52;
+      --line: rgba(62, 54, 37, 0.16);
+      --accent: #0e6655;
+      --accent-soft: rgba(14, 102, 85, 0.1);
+      --warn: #9d5f00;
+      --warn-soft: rgba(157, 95, 0, 0.12);
+      --bad: #9b2f23;
+      --bad-soft: rgba(155, 47, 35, 0.11);
+      --good: #1f6b38;
+      --good-soft: rgba(31, 107, 56, 0.12);
+      --shadow: 0 18px 42px rgba(44, 37, 23, 0.12);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(14, 102, 85, 0.12), transparent 34%),
+        radial-gradient(circle at right, rgba(157, 95, 0, 0.10), transparent 28%),
+        linear-gradient(180deg, #f7f1e5 0%, var(--bg) 100%);
+      font-family: Georgia, "Times New Roman", serif;
+      min-height: 100vh;
+    }
+
+    main {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+
+    .masthead {
+      display: grid;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .eyebrow {
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 0.98;
+      letter-spacing: -0.03em;
+    }
+
+    .subtitle {
+      max-width: 760px;
+      color: var(--muted);
+      font-size: 1rem;
+      line-height: 1.5;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, rgba(255, 253, 248, 0.96), rgba(245, 236, 223, 0.94));
+      border: 1px solid var(--line);
+      border-radius: 28px;
+      box-shadow: var(--shadow);
+      padding: 24px;
+      display: grid;
+      gap: 18px;
+      margin-bottom: 20px;
+    }
+
+    .hero-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: flex-start;
+      flex-wrap: wrap;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-weight: 700;
+      border: 1px solid transparent;
+    }
+
+    .status-ready { background: var(--good-soft); color: var(--good); border-color: rgba(31, 107, 56, 0.18); }
+    .status-waiting { background: var(--warn-soft); color: var(--warn); border-color: rgba(157, 95, 0, 0.18); }
+    .status-blocked { background: var(--bad-soft); color: var(--bad); border-color: rgba(155, 47, 35, 0.18); }
+
+    .hero-grid,
+    .section-grid,
+    .metric-grid {
+      display: grid;
+      gap: 14px;
+    }
+
+    .hero-grid { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+    .section-grid { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+    .metric-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+
+    .metric,
+    .panel,
+    .warning {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 18px;
+    }
+
+    .metric-label {
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 10px;
+    }
+
+    .metric-value {
+      font-size: 1.7rem;
+      line-height: 1.05;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+
+    .metric-note,
+    .panel p,
+    .list-item,
+    .empty,
+    pre {
+      color: var(--muted);
+      line-height: 1.5;
+      font-size: 0.95rem;
+    }
+
+    .panel h2 {
+      margin: 0 0 12px;
+      font-size: 1.15rem;
+      letter-spacing: -0.02em;
+    }
+
+    .list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .list-item strong {
+      color: var(--ink);
+    }
+
+    .warning-stack {
+      display: grid;
+      gap: 12px;
+    }
+
+    .warning {
+      border-left: 6px solid var(--warn);
+    }
+
+    .warning.bad { border-left-color: var(--bad); }
+    .warning.good { border-left-color: var(--good); }
+
+    .warning h3 {
+      margin: 0 0 8px;
+      font-size: 0.95rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    code {
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      background: rgba(0, 0, 0, 0.05);
+      border-radius: 6px;
+      padding: 2px 6px;
+      color: #49381b;
+    }
+
+    details {
+      margin-top: 20px;
+      background: var(--surface-strong);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 16px 18px;
+    }
+
+    summary {
+      cursor: pointer;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    pre {
+      overflow: auto;
+      margin: 14px 0 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .loading-shell,
+    .error-shell {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      padding: 28px;
+      box-shadow: var(--shadow);
+    }
+
+    .small {
+      font-size: 0.85rem;
+    }
+
+    @media (max-width: 720px) {
+      main { padding: 18px 14px 40px; }
+      .hero { padding: 18px; border-radius: 22px; }
+      .metric, .panel, .warning { border-radius: 16px; }
+    }
   </style>
 </head>
 <body>
-<div id="root"></div>
-<script type="text/babel">
-const API = "/api";
+  <main id="app">
+    <section class="loading-shell">
+      <div class="eyebrow">Operator View</div>
+      <h1>Loading repo-local status…</h1>
+    </section>
+  </main>
+  <script>
+    const app = document.getElementById("app");
 
-function useApi(endpoint, deps = [], pollMs = 0) {
-  const [data, setData] = React.useState(null);
-  const [loading, setLoading] = React.useState(true);
-  const [error, setError] = React.useState(null);
-  React.useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      try {
-        if (!cancelled) setLoading(true);
-        const r = await fetch(API + endpoint);
-        const d = await r.json();
-        if (!cancelled) { setData(d); setError(null); setLoading(false); }
-      } catch (e) {
-        if (!cancelled) { setError(e.message); setLoading(false); }
-      }
+    function escapeHtml(value) {
+      return String(value ?? "—")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
     }
-    load();
-    let timer = null;
-    if (pollMs > 0) timer = setInterval(load, pollMs);
-    return () => { cancelled = true; if (timer) clearInterval(timer); };
-  }, deps);
-  return { data, loading, error };
-}
 
-function fmt(v, decimals = 2) {
-  if (v == null) return "—";
-  return Number(v).toFixed(decimals);
-}
+    function formatTimestamp(value) {
+      if (!value) return "—";
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return escapeHtml(value);
+      return date.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }) + " UTC";
+    }
 
-function fmtPnl(v) {
-  if (v == null) return <span className="neutral">—</span>;
-  const n = Number(v);
-  return <span className={n >= 0 ? "pos" : "neg"}>{n >= 0 ? "+" : ""}{n.toFixed(2)}</span>;
-}
+    function statusClass(status) {
+      if (status === "READY") return "status-ready";
+      if (status === "BLOCKED") return "status-blocked";
+      return "status-waiting";
+    }
 
-function fmtPct(v) {
-  if (v == null) return "—";
-  return (Number(v) * 100).toFixed(1) + "%";
-}
+    function warningTone(item) {
+      if (item.severity === "critical") return "bad";
+      if (item.severity === "info") return "good";
+      return "";
+    }
 
-function fmtMonthDay(dateStr) {
-  if (!dateStr) return '—';
-  const d = new Date(dateStr + 'T12:00:00Z');
-  return d.toLocaleDateString('en-US', {month:'short', day:'numeric', timeZone:'UTC'});
-}
+    function renderBreakdown(breakdown) {
+      const entries = Object.entries(breakdown || {});
+      if (!entries.length) return '<div class="empty">No source rows recorded yet.</div>';
+      return entries.map(([key, value]) => (
+        `<div class="list-item"><strong>${escapeHtml(key)}</strong>: ${escapeHtml(value)}</div>`
+      )).join("");
+    }
 
-function fmtUsdShort(v) {
-  if (v == null) return '—';
-  const n = Number(v);
-  const sign = n >= 0 ? '+' : '-';
-  const abs = Math.abs(n);
-  return sign + '$' + (abs >= 1000 ? (abs/1000).toFixed(1) + 'k' : abs.toFixed(2));
-}
-
-function StatusTag({ status }) {
-  const s = (status || "").toLowerCase();
-  let cls = "open";
-  if (s === "won") cls = "won";
-  else if (s === "lost") cls = "lost";
-  else if (s === "shadow") cls = "shadow";
-  else if (s === "promoted") cls = "promoted";
-  else if (s === "pending" || s === "running") cls = "pending";
-  return <span className={`tag ${cls}`}>{status}</span>;
-}
-
-// ─── Status Bar ──────────────────────────────────────────────────────────────
-function StatusBar() {
-  const { data: qs } = useApi("/quick_stats", [], 15000);
-  const { data: act } = useApi("/active_summary", [], 15000);
-  const { data: equity } = useApi("/equity_breakdown", [], 30000);
-  if (!qs) return null;
-
-  // Loop health inferred from last cycle timestamp
-  let loopLabel = '● Unknown', loopColor = '#718096';
-  if (act?.last_cycle_at) {
-    const minsAgo = (Date.now() - new Date(act.last_cycle_at).getTime()) / 60000;
-    if (minsAgo < 20)       { loopLabel = '● Running';  loopColor = '#68d391'; }
-    else if (minsAgo < 60)  { loopLabel = '● Delayed';  loopColor = '#f6ad55'; }
-    else                    { loopLabel = '● Stopped';  loopColor = '#fc8181'; }
-  }
-
-  const dailyPnl  = qs.daily_pnl ?? 0;
-  const openPos   = qs.open_positions ?? 0;
-  const wr        = qs.win_rate_30d;
-
-  function fmtUsd(v) {
-    return '$' + Math.abs(v).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
-  }
-
-  const sep = <span style={{borderRight:'1px solid #2d3748', height:28, alignSelf:'center'}}/>;
-
-  let lastCycleStr = '—';
-  if (act?.last_cycle_at) {
-    const minsAgo = Math.round((Date.now() - new Date(act.last_cycle_at).getTime()) / 60000);
-    lastCycleStr = minsAgo < 60 ? `${minsAgo}m ago` : `${Math.floor(minsAgo/60)}h ago`;
-  }
-
-  function Cell({ label, children }) {
-    return (
-      <div style={{display:'flex', flexDirection:'column', padding:'2px 16px', gap:1}}>
-        <span style={{fontSize:10, color:'#718096', textTransform:'uppercase', letterSpacing:'0.06em'}}>{label}</span>
-        <span style={{fontSize:14, fontWeight:700}}>{children}</span>
-      </div>
-    );
-  }
-
-  // Equity breakdown chips
-  const startBr = equity?.starting_bankroll ?? null;
-  const cashNow = equity?.current_cash ?? null;
-  const realPnl = equity?.realized_pnl_total ?? null;
-  const unreal  = equity?.unrealized_pnl_open ?? null;
-  const mtm     = equity?.equity_mark_to_market ?? null;
-
-  return (
-    <div style={{display:'flex', padding:'8px 8px', background:'#131625', borderBottom:'2px solid #2d3748', flexWrap:'wrap', alignItems:'stretch', gap:0}}>
-      <Cell label="Loop"><span style={{color: loopColor}}>{loopLabel}</span></Cell>
-      {sep}
-      <Cell label="Starting" title="Bankroll at bot start (current cash minus all realized PnL)">
-        <span style={{color:'#94a3b8'}}>{startBr != null ? fmtUsd(startBr) : '—'}</span>
-      </Cell>
-      {sep}
-      <Cell label="Cash Now" title="Current bankroll (cash_available in portfolio)">
-        <span style={{color:'#90cdf4'}}>{cashNow != null ? fmtUsd(cashNow) : '—'}</span>
-      </Cell>
-      {sep}
-      {equity && <Cell label="At Work" title="Capital invested in open positions (SUM size_usd of OPENED/HOLDING)"><span style={{color:'#a0aec0'}}>{fmtUsd(equity.invested_at_entry ?? 0)} <span style={{color:'#718096', fontSize:11}}>({equity.open_count ?? 0} pos)</span></span></Cell>}
-      {equity && sep}
-      <Cell label="Realized PnL" title="Sum of all closed position PnL">
-        <span style={{color: realPnl == null ? '#718096' : realPnl >= 0 ? '#68d391' : '#fc8181'}}>
-          {realPnl != null ? (realPnl >= 0 ? '+' : '-') + fmtUsd(realPnl) : '—'}
-        </span>
-      </Cell>
-      {sep}
-      <Cell label="Unrealized" title="Mark-to-market PnL on open positions (current_price vs entry_price)">
-        <span style={{color: unreal == null ? '#718096' : unreal >= 0 ? '#68d391' : '#fc8181'}}>
-          {unreal != null ? (unreal >= 0 ? '+' : '-') + fmtUsd(unreal) : '—'}
-        </span>
-      </Cell>
-      {sep}
-      <Cell label="Equity MTM" title="Cash + unrealized PnL (mark-to-market equity)">
-        <span style={{color:'#e2e8f0', fontWeight:800, fontSize:15}}>
-          {mtm != null ? fmtUsd(mtm) : '—'}
-        </span>
-      </Cell>
-      {sep}
-      <Cell label="Today PnL"><span style={{color: dailyPnl >= 0 ? '#68d391' : '#fc8181'}}>{dailyPnl >= 0 ? '+' : '-'}{fmtUsd(dailyPnl)}</span></Cell>
-      {sep}
-      <Cell label="Open Pos"><span style={{color:'#90cdf4'}}>{openPos}</span></Cell>
-      {sep}
-      <Cell label="Win Rate 30d"><span style={{color:'#e2e8f0'}}>{wr != null ? `${wr}%` : '—'}</span></Cell>
-      {sep}
-      <Cell label="Last Cycle"><span style={{color:'#e2e8f0'}}>{lastCycleStr}</span></Cell>
-      {act?.cycles_today != null && sep}
-      {act?.cycles_today != null && (
-        <Cell label="Today">
-          <span style={{color:'#e2e8f0', fontSize:13}}>
-            {act.cycles_today} cycles · +{act.opened_today ?? 0} opened · {act.closed_today ?? 0} closed ({act.wins_today ?? 0}W/{act.losses_today ?? 0}L)
-          </span>
-        </Cell>
-      )}
-    </div>
-  );
-}
-
-// ─── Last Cycle Panel ────────────────────────────────────────────────────────
-function LastCyclePanel() {
-  const { data, loading } = useApi("/last_cycle");
-  if (loading || !data || !data.cycle_at) return null;
-  return (
-    <div className="card" style={{marginBottom: 16}}>
-      <h3>Last Cycle — {new Date(data.cycle_at).toLocaleString()}</h3>
-      <div style={{display:'flex', gap:20, flexWrap:'wrap', marginTop: 8}}>
-        {[
-          ["Signals Generated", data.signals_generated],
-          ["Executable", data.signals_executable],
-          ["Shadow", data.signals_shadow],
-          ["Filtered", data.signals_filtered],
-          ["Executed", data.executed],
-          ["Exits", data.exits],
-        ].map(([label, val]) => (
-          <div key={label}>
-            <div style={{fontSize:12, color:'#718096'}}>{label}</div>
-            <div style={{fontSize:20, fontWeight:700}}>{val ?? "—"}</div>
-          </div>
-        ))}
-        <div>
-          <div style={{fontSize:12, color:'#718096'}}>Dry Run</div>
-          <div style={{fontSize:20, fontWeight:700}}>{data.dry_run ? "Yes" : "No"}</div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ─── Chart helpers ───────────────────────────────────────────────────────────
-function BankrollChart({ daily }) {
-  const ref = React.useRef(null);
-  const chartRef = React.useRef(null);
-
-  React.useEffect(() => {
-    if (!daily || daily.length === 0 || !ref.current) return;
-    const sorted = [...daily].reverse();
-    const labels = sorted.map(d => d.date);
-    const values = sorted.map(d => d.cumulative_pnl ?? 0);
-
-    if (chartRef.current) chartRef.current.destroy();
-    chartRef.current = new Chart(ref.current, {
-      type: "line",
-      data: {
-        labels,
-        datasets: [{
-          label: "Cumulative P&L ($)",
-          data: values,
-          borderColor: "#63b3ed",
-          backgroundColor: "rgba(99,179,237,0.1)",
-          fill: true,
-          tension: 0.3,
-          pointRadius: 3,
-        }]
-      },
-      options: {
-        responsive: true,
-        plugins: { legend: { display: false } },
-        scales: {
-          x: { ticks: { color: "#718096", maxTicksLimit: 10 }, grid: { color: "#1e2433" } },
-          y: { ticks: { color: "#718096" }, grid: { color: "#1e2433" } },
-        }
+    function renderWarnings(warnings) {
+      if (!warnings.length) {
+        return '<div class="warning good"><h3>No active warnings</h3><div class="list-item">No stale, missing, fallback, or contradiction signals are active right now.</div></div>';
       }
-    });
-    return () => { if (chartRef.current) chartRef.current.destroy(); };
-  }, [daily]);
+      return warnings.map((item) => `
+        <article class="warning ${warningTone(item)}">
+          <h3>${escapeHtml(item.code.replace(/_/g, " "))}</h3>
+          <div class="list-item">${escapeHtml(item.message)}</div>
+        </article>
+      `).join("");
+    }
 
-  if (!daily || daily.length === 0) return <div className="stat-sub">No P&L history yet</div>;
-  return <canvas ref={ref} height={120} />;
-}
+    function render(data) {
+      const hero = data.hero || {};
+      const corpus = data.collection_corpus || {};
+      const gate = data.gate_pipeline || {};
+      const activity = data.recent_activity || {};
+      const truth = data.truth_settlement || {};
+      const warnings = Array.isArray(data.warnings) ? data.warnings : [];
+      const latestCycle = activity.latest_paper_cycle || {};
 
-function DailyBarsChart({ daily }) {
-  const ref = React.useRef(null);
-  const chartRef = React.useRef(null);
-
-  React.useEffect(() => {
-    if (!daily || daily.length === 0 || !ref.current) return;
-    const sorted = [...daily].reverse().slice(-30);
-    const labels = sorted.map(d => d.date.slice(5));
-    const wins = sorted.map(d => d.num_wins ?? 0);
-    const losses = sorted.map(d => Math.max(0, (d.num_trades ?? 0) - (d.num_wins ?? 0)));
-
-    if (chartRef.current) chartRef.current.destroy();
-    chartRef.current = new Chart(ref.current, {
-      type: "bar",
-      data: {
-        labels,
-        datasets: [
-          { label: "Wins", data: wins, backgroundColor: "#68d391", stack: "s" },
-          { label: "Losses", data: losses, backgroundColor: "#fc8181", stack: "s" },
-        ]
-      },
-      options: {
-        responsive: true,
-        plugins: { legend: { labels: { color: "#a0aec0" } } },
-        scales: {
-          x: { stacked: true, ticks: { color: "#718096" }, grid: { color: "#1e2433" } },
-          y: { stacked: true, ticks: { color: "#718096" }, grid: { color: "#1e2433" } },
-        }
-      }
-    });
-    return () => { if (chartRef.current) chartRef.current.destroy(); };
-  }, [daily]);
-
-  if (!daily || daily.length === 0) return <div className="stat-sub">No trade history yet</div>;
-  return <canvas ref={ref} height={120} />;
-}
-
-
-
-function MetricPill({ label, value, tone="good" }) {
-  return <span className={`pill ${tone}`}>{label}: {value}</span>;
-}
-
-function ReasoningPanel({ row }) {
-  const [data, setData] = React.useState(null);
-  const [loading, setLoading] = React.useState(true);
-  React.useEffect(() => {
-    if (!row) return;
-    setLoading(true); setData(null);
-    const qs = `ticker=${encodeURIComponent(row.ticker)}&target_date=${encodeURIComponent(row.target_date)}&city=${encodeURIComponent(row.city || '')}`;
-    fetch(`${API}/signal_reasoning?${qs}`)
-      .then(r => r.json()).then(d => { setData(d); setLoading(false); })
-      .catch(() => setLoading(false));
-  }, [row && row.ticker, row && row.target_date]);
-
-  if (loading) return <div style={{color:'#718096', fontSize:13, padding:'8px 0'}}>Loading reasoning…</div>;
-  if (!data || !data.models) return null;
-  const models = data.models || [];
-  const temps = models.map(m => m.predicted_high_f).filter(t => t != null);
-  if (temps.length === 0) return <div style={{color:'#718096', fontSize:13}}>No forecast data in last 24h</div>;
-  const minT = Math.min(...temps) - 3;
-  const maxT = Math.max(...temps) + 3;
-  const range = maxT - minT || 1;
-  const threshPct = data.threshold_f != null ? Math.max(0, Math.min(100, (data.threshold_f - minT) / range * 100)) : null;
-  return (
-    <div className="card" style={{marginTop:16}}>
-      <h3>Bot's Reasoning Pipeline</h3>
-      <div style={{fontSize:13, color:'#9ae6b4', marginBottom:12, lineHeight:1.7}}>
-        {models.length} model{models.length !== 1 ? 's' : ''} → consensus {data.consensus_f != null ? `${fmt(data.consensus_f,1)}°F` : '—'}
-        {data.ensemble_count > 0 ? ` → ${data.ensemble_count} ensemble members` : ' → analytic fallback'}
-        {data.threshold_f != null ? ` → threshold ${fmt(data.threshold_f,1)}°F` : ''}
-        {data.fair_value != null ? ` → P(YES) = ${fmt(data.fair_value*100,1)}%` : ''}
-      </div>
-      <div style={{marginBottom:12}}>
-        {models.map((m, i) => {
-          const barPct = Math.max(0, Math.min(100, (m.predicted_high_f - minT) / range * 100));
-          return (
-            <div key={i} style={{marginBottom:6}}>
-              <div style={{display:'flex', justifyContent:'space-between', fontSize:12, marginBottom:2}}>
-                <span style={{color:'#90cdf4'}}>{m.model_name}</span>
-                <span style={{color:'#e2e8f0'}}>{fmt(m.predicted_high_f,1)}°F</span>
-              </div>
-              <div style={{position:'relative', height:14, background:'#1a2035', borderRadius:4}}>
-                <div style={{position:'absolute', left:0, top:2, height:10, width:`${barPct}%`, background:'#63b3ed', borderRadius:4, opacity:0.75}}/>
-                {threshPct != null && <div style={{position:'absolute', left:`${threshPct}%`, top:0, height:14, width:2, background:'#f6ad55', borderRadius:1}}/>}
-              </div>
-            </div>
-          );
-        })}
-        {threshPct != null && <div style={{fontSize:11, color:'#f6ad55', marginTop:2}}>▲ Orange = threshold {fmt(data.threshold_f,1)}°F · distance {data.threshold_distance_f != null ? `${fmt(data.threshold_distance_f,1)}°F` : '—'}</div>}
-      </div>
-      <div style={{display:'flex', gap:16, flexWrap:'wrap', fontSize:12, color:'#718096', marginBottom:8}}>
-        <span>Lead: {data.lead_hours != null ? `${fmt(data.lead_hours,1)}h` : '—'}</span>
-        <span>Dyn σ: {data.dynamic_std_f != null ? `${fmt(data.dynamic_std_f,2)}°F` : '—'}</span>
-        <span>Ensemble: {data.ensemble_count > 0 ? `${data.ensemble_count} members` : 'none'}</span>
-      </div>
-      {data.bias_corrections && data.bias_corrections.length > 0 && (
-        <div>
-          <div style={{fontSize:12, color:'#718096', marginBottom:4}}>Historical bias (this city):</div>
-          <div style={{display:'flex', gap:6, flexWrap:'wrap'}}>
-            {data.bias_corrections.map((b, i) => (
-              <span key={i} style={{fontSize:12, background:'#1a2035', padding:'2px 8px', borderRadius:4, color:'#a0aec0'}}>
-                {b.model_name}: {b.bias_f >= 0 ? '+' : ''}{fmt(b.bias_f,2)}°F (n={b.n_obs})
-              </span>
-            ))}
+      app.innerHTML = `
+        <section class="masthead">
+          <div class="eyebrow">Operator View · Polymarket public-data path</div>
+          <h1>Weather Bin Bot operator dashboard</h1>
+          <div class="subtitle">
+            Repo-local visibility into phase, blocker, corpus health, Gate A readiness, truth maturity, freshness, and the exact next operator action.
           </div>
-        </div>
-      )}
-    </div>
-  );
-}
+        </section>
 
-function DecisionModal({ row, onClose }) {
-  if (!row) return null;
-  const spread = row.agreement != null ? `${fmt(row.agreement, 2)}°F model spread` : "No spread yet";
-  return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <div className="section-header">
-          <h2>{row.contract} · {row.city} · {row.target_date}</h2>
-          <button className="btn secondary" onClick={onClose}>Close</button>
-        </div>
-        <div className="grid grid-3" style={{marginBottom:16}}>
-          <div className="card"><h3>Bot Fair %</h3><div className="stat-value">{fmt((row.fair_prob || 0) * 100, 1)}%</div></div>
-          <div className="card"><h3>Market ¢</h3><div className="stat-value">{fmt((row.market_price || 0) * 100, 1)}</div></div>
-          <div className="card"><h3>Executable Edge</h3><div className={`stat-value ${((row.executable_edge ?? row.edge) || 0) >= 0 ? 'pos' : 'neg'}`}>{fmt(((row.executable_edge ?? row.edge) || 0) * 100, 1)}%</div></div>
-        </div>
-        <div className="grid grid-2">
-          <div className="card">
-            <h3>Why this trade is here</h3>
-            <div className="subtle" style={{lineHeight:1.7}}>
-              <div><strong>Recommended action:</strong> {row.recommended_action}</div>
-              <div><strong>Suggested size:</strong> ${fmt(row.suggested_usd)}</div>
-              <div><strong>Confidence:</strong> {fmt((row.confidence || 0) * 100, 1)}%</div>
-              <div><strong>Freshness:</strong> {row.stale ? 'Stale — double check before acting' : 'Fresh'}</div>
-              <div><strong>Consensus / spread:</strong> {row.consensus_f != null ? `${fmt(row.consensus_f,1)}°F` : '—'} · {spread}</div>
-            </div>
-          </div>
-          <div className="card">
-            <h3>How to read it</h3>
-            <div className="subtle" style={{lineHeight:1.7}}>
-              <div>Green rows are the strongest edges right now.</div>
-              <div>Amber rows are tradable but less attractive.</div>
-              <div>Red or stale rows should usually be ignored.</div>
-              <div>This table already includes executable-price logic, not just raw fair value.</div>
-            </div>
-          </div>
-        </div>
-        <ReasoningPanel row={row} />
-      </div>
-    </div>
-  );
-}
-
-function DecisionCockpit() {
-  const { data, loading, error } = useApi('/decisions?limit=20', [], 30000);
-  const [selected, setSelected] = React.useState(null);
-  if (loading && !data) return <div className="card"><div className="loading">Loading live decisions…</div></div>;
-  const rows = data || [];
-  return (
-    <>
-    <div className="card">
-      <div className="section-header">
-        <h2>Decision Cockpit</h2>
-        <div className="subtle">Auto-refreshes every 30s · Click a row for details</div>
-      </div>
-      {error && <div className="error-msg">{error}</div>}
-      <table>
-        <thead><tr><th>Contract</th><th>City</th><th>Bot Fair %</th><th>Market ¢</th><th>Edge %</th><th>Suggested $</th><th>Fresh</th><th>Action</th></tr></thead>
-        <tbody>
-          {rows.map((r, i) => {
-            const edge = ((r.executable_edge ?? r.edge) || 0) * 100;
-            const cls = edge >= 10 ? 'pos' : edge >= 5 ? 'neutral' : 'neg';
-            return <tr key={i} className="clickable" onClick={() => setSelected(r)}>
-              <td style={{fontFamily:'monospace', fontSize:12}}>{r.contract}</td>
-              <td>{r.city}</td>
-              <td>{fmt((r.fair_prob || 0) * 100, 1)}%</td>
-              <td>{fmt((r.market_price || 0) * 100, 1)}</td>
-              <td className={cls}>{edge >= 0 ? '+' : ''}{fmt(edge, 1)}%</td>
-              <td>${fmt(r.suggested_usd)}</td>
-              <td>{r.stale ? <span className="pill warn">stale</span> : <span className="pill good">fresh</span>}</td>
-              <td><strong>{r.recommended_action}</strong></td>
-            </tr>;
-          })}
-          {rows.length === 0 && <tr><td colSpan={8} style={{textAlign:'center', color:'#718096', padding:24}}>No actionable decisions stored yet</td></tr>}
-        </tbody>
-      </table>
-    </div>
-    <DecisionModal row={selected} onClose={() => setSelected(null)} />
-    </>
-  );
-}
-
-function TruthCenter() {
-  const { data: truth } = useApi('/truth', [], 30000);
-  const { data: sources } = useApi('/source_health', [], 60000);
-  const { data: risk } = useApi('/portfolio_risk', [], 30000);
-  const { data: brief } = useApi('/operator_brief', [], 30000);
-  return (
-    <div className="grid grid-2">
-      <div className="card">
-        <div className="section-header"><h2>Decision Quality &amp; System Health</h2><div className="subtle">Forecast accuracy, source freshness, and portfolio risk — what to trust right now</div></div>
-        <div style={{display:'flex', gap:8, flexWrap:'wrap', marginBottom:12}}>
-          <MetricPill label="Brier 30d" value={truth?.overall_brier_30d != null ? fmt(truth.overall_brier_30d,3) : '—'} tone={(truth?.overall_brier_30d ?? 1) < 0.19 ? 'good' : (truth?.overall_brier_30d ?? 1) < 0.23 ? 'warn' : 'bad'} />
-          <MetricPill label="Sources stale" value={brief?.stale_sources ?? 0} tone={(brief?.stale_sources ?? 0) === 0 ? 'good' : 'warn'} />
-          <MetricPill label="VaR95" value={risk?.var95_pct != null ? `${fmt(risk.var95_pct * 100,1)}%` : '—'} tone={(risk?.var95_pct ?? 1) < (risk?.limit_pct ?? 0.1) ? 'good' : 'warn'} />
-        </div>
-        <div className="subtle" style={{lineHeight:1.8}}>
-          <div><strong>Settlements:</strong> {truth?.last_settlement_badge || 'No settlements yet'}</div>
-          <div><strong>Resolved predictions:</strong> {truth?.resolved_predictions ?? 0}</div>
-          <div><strong>Top opportunity:</strong> {brief?.top_decision?.contract || 'No current edge'}</div>
-        </div>
-      </div>
-      <div className="card">
-        <div className="section-header"><h2>Source Freshness</h2><div className="subtle">Latest fetches</div></div>
-        <table>
-          <thead><tr><th>Model</th><th>Last Fetch</th><th>Hours</th><th>Status</th></tr></thead>
-          <tbody>
-            {(sources || []).slice(0,6).map((s, i) => {
-              const hrs = Number(s.hours_since_fetch || 0);
-              return <tr key={i}>
-                <td>{s.model_name}</td>
-                <td style={{fontSize:11}}>{(s.last_fetched_at || '').substring(0,16)}</td>
-                <td>{fmt(hrs, 1)}</td>
-                <td>{hrs <= 6 ? <span className="pill good">fresh</span> : hrs <= 18 ? <span className="pill warn">aging</span> : <span className="pill bad">stale</span>}</td>
-              </tr>;
-            })}
-            {(!sources || sources.length === 0) && <tr><td colSpan={4} style={{textAlign:'center', color:'#718096', padding:18}}>No forecast sources stored yet</td></tr>}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
-
-function MarketExplorerCard() {
-  const [q, setQ] = React.useState('');
-  const { data: totalData } = useApi('/market_explorer?limit=500', [], 120000);
-  const displayLimit = 50;
-  const endpoint = q ? `/market_explorer?limit=500&q=${encodeURIComponent(q)}` : '/market_explorer?limit=500';
-  const { data } = useApi(endpoint, [q], 60000);
-  const shown = (data || []).slice(0, displayLimit);
-  const totalOpen = (totalData || []).filter(m => m.status === 'open').length;
-  return (
-    <div className="card">
-      <div className="section-header">
-        <h2>Market Explorer</h2>
-        <div style={{display:'flex', gap:12, alignItems:'center'}}>
-          <span style={{fontSize:12, color:'#718096'}}>
-            Showing {shown.length}{data && data.length > displayLimit ? ` of ${data.length}` : ''} · {totalOpen} open total
-          </span>
-          <input className="input" placeholder="Filter by city, ticker, type…" value={q} onChange={e => setQ(e.target.value)} />
-        </div>
-      </div>
-      <table>
-        <thead><tr><th>Ticker</th><th>City</th><th>Date</th><th>Type</th><th>Exchange</th><th>Status</th></tr></thead>
-        <tbody>
-          {shown.map((m, i) => <tr key={i}>
-            <td style={{fontFamily:'monospace', fontSize:12}}>{m.ticker}</td>
-            <td>{m.city}</td>
-            <td>{m.target_date}</td>
-            <td>{m.market_type}</td>
-            <td>{m.exchange}</td>
-            <td><StatusTag status={m.status} /></td>
-          </tr>)}
-          {(!data || data.length === 0) && <tr><td colSpan={6} style={{textAlign:'center', color:'#718096', padding:18}}>No stored markets match this search</td></tr>}
-        </tbody>
-      </table>
-      {data && data.length > displayLimit && (
-        <div style={{fontSize:11, color:'#718096', marginTop:6}}>Showing first {displayLimit} of {data.length} matches. Refine filter to narrow results.</div>
-      )}
-    </div>
-  );
-}
-
-// ─── Cycle Summary Card ──────────────────────────────────────────────────────
-function CycleSummaryCard() {
-  const { data, loading } = useApi('/cycle_summary', [], 30000);
-  if (loading || !data || !data.cycle_at) return null;
-  const scanned = data.markets_scanned || 0;
-  const forecasts = data.forecasts_loaded || 0;
-  const signals = data.signals_generated || 0;
-  const traded = data.executed || 0;
-  const filtered = data.signals_filtered || 0;
-  const reasons = data.filter_reasons || {};
-  const maxVal = Math.max(scanned, 1);
-  const steps = [['Markets', scanned, '#63b3ed'], ['Forecasts', forecasts, '#9ae6b4'], ['Signals', signals, '#f6ad55'], ['Traded', traded, '#68d391']];
-  return (
-    <div className="card">
-      <div style={{display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:8}}>
-        <h3>Cycle Summary</h3>
-        <span className="subtle">{new Date(data.cycle_at).toLocaleTimeString()}</span>
-      </div>
-      <div style={{fontSize:13, color:'#cbd5e1', marginBottom:10}}>
-        Scanned <strong>{scanned}</strong> markets → <strong>{forecasts}</strong> forecasts → <strong>{signals}</strong> signals → <strong>{traded}</strong> traded
-      </div>
-      <div style={{display:'flex', gap:6, alignItems:'flex-end', height:44, marginBottom:8}}>
-        {steps.map(([label, val, color]) => (
-          <div key={label} style={{flex:1, display:'flex', flexDirection:'column', alignItems:'center', gap:2}}>
-            <div style={{fontSize:11, color:'#a0aec0', fontWeight:600}}>{val}</div>
-            <div style={{width:'100%', background:color, borderRadius:'3px 3px 0 0', height:`${Math.max(4, (val/maxVal)*32)}px`, opacity:0.8}}/>
-            <div style={{fontSize:10, color:'#718096'}}>{label}</div>
-          </div>
-        ))}
-      </div>
-      {filtered > 0 && (
-        <div style={{fontSize:12, color:'#718096'}}>
-          Filtered: {Object.entries(reasons).length > 0
-            ? Object.entries(reasons).map(([k,v]) => `${v} ${k.replace(/_/g,' ')}`).join(', ')
-            : `${filtered} total`}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── Profitability Health Card ────────────────────────────────────────────────
-function ProfitabilityHealth() {
-  const { data: biasData, loading } = useApi('/forecast_bias', [], 120000);
-  if (loading || !biasData || biasData.length === 0) return null;
-  const totalN = biasData.reduce((s, b) => s + (b.n_obs || 0), 0);
-  const mae = totalN > 0 ? biasData.reduce((s, b) => s + (b.mae_f || 0) * (b.n_obs || 0), 0) / totalN : null;
-  const tone = mae == null ? 'neutral' : mae < 2.0 ? 'good' : mae < 2.5 ? 'warn' : 'bad';
-  const color = tone === 'good' ? '#68d391' : tone === 'warn' ? '#f6ad55' : '#fc8181';
-  const gaugeMin = 1.5, gaugeMax = 3.0;
-  const gaugePct = mae != null ? Math.min(100, Math.max(0, (mae - gaugeMin) / (gaugeMax - gaugeMin) * 100)) : 0;
-  const breakevenPct = (2.2 - gaugeMin) / (gaugeMax - gaugeMin) * 100;
-  return (
-    <div className="card">
-      <div style={{display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:10}}>
-        <h3>Model Accuracy</h3>
-        <span className={`pill ${tone}`}>MAE {mae != null ? fmt(mae,2) : '—'}°F</span>
-      </div>
-      <div style={{position:'relative', height:12, background:'#2d3748', borderRadius:6, marginBottom:6}}>
-        <div style={{position:'absolute', left:0, top:0, height:'100%', width:`${gaugePct}%`, background:color, borderRadius:6, transition:'width 0.4s'}}/>
-        <div style={{position:'absolute', left:`${breakevenPct}%`, top:-2, height:16, width:2, background:'#f6ad55', borderRadius:1}}/>
-      </div>
-      <div style={{display:'flex', justifyContent:'space-between', fontSize:11, color:'#718096', marginBottom:6}}>
-        <span>1.5°F excellent</span><span>2.2°F breakeven</span><span>3.0°F losing</span>
-      </div>
-      <div style={{fontSize:12, color:'#718096'}}>
-        Based on {totalN} settlement{totalN !== 1 ? 's' : ''}
-        {totalN < 20 && <span style={{color:'#f6ad55'}}> — not enough data yet</span>}
-      </div>
-    </div>
-  );
-}
-
-// ─── PnL Timeseries Card ─────────────────────────────────────────────────────
-function PnLTimeseriesCard() {
-  const { data, loading } = useApi("/pnl_timeseries", [], 60000);
-  if (loading) return null;
-  const buckets = [
-    { label: '1h',  key: '1h' },
-    { label: '6h',  key: '6h' },
-    { label: '24h', key: '24h' },
-    { label: '7d',  key: '7d' },
-    { label: '30d', key: '30d' },
-  ];
-
-  // SVG sparkline from daily_pnl rows
-  const spark = data?.sparkline || [];
-  let sparkSvg = null;
-  if (spark.length > 1) {
-    const vals = spark.map(r => r.pnl || 0);
-    const minV = Math.min(...vals), maxV = Math.max(...vals);
-    const range = maxV - minV || 1;
-    const W = 200, H = 36, pad = 2;
-    const pts = vals.map((v, i) => {
-      const x = pad + (i / (vals.length - 1)) * (W - pad * 2);
-      const y = H - pad - ((v - minV) / range) * (H - pad * 2);
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    }).join(' ');
-    const zeroY = H - pad - ((0 - minV) / range) * (H - pad * 2);
-    sparkSvg = (
-      <svg width={W} height={H} style={{display:'block', marginTop:8}}>
-        <line x1={pad} y1={zeroY.toFixed(1)} x2={W-pad} y2={zeroY.toFixed(1)} stroke="#2d3748" strokeWidth="1" strokeDasharray="2,2"/>
-        <polyline fill="none" stroke="#63b3ed" strokeWidth="1.5" points={pts}/>
-      </svg>
-    );
-  }
-
-  return (
-    <div className="card" style={{padding:'16px 20px'}}>
-      <div style={{display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:12}}>
-        <h3 style={{margin:0}}>PnL Over Time</h3>
-        <span style={{fontSize:11, color:'#4a5568'}}>from closed positions</span>
-      </div>
-      <div style={{display:'flex', gap:12, flexWrap:'wrap'}}>
-        {buckets.map(b => {
-          const d = data?.[b.key] || {};
-          const pnl = d.pnl ?? null;
-          const n = d.n ?? 0;
-          const color = pnl == null ? '#718096' : pnl >= 0 ? '#68d391' : '#fc8181';
-          return (
-            <div key={b.key} style={{background:'#12172a', border:'1px solid #2d3748', borderRadius:8, padding:'10px 14px', minWidth:80, textAlign:'center'}}>
-              <div style={{fontSize:11, color:'#718096', marginBottom:4}}>{b.label}</div>
-              <div style={{fontSize:16, fontWeight:700, color}}>{pnl != null ? fmtUsdShort(pnl) : '—'}</div>
-              <div style={{fontSize:10, color:'#4a5568', marginTop:2}}>{n} trade{n !== 1 ? 's' : ''}</div>
-            </div>
-          );
-        })}
-      </div>
-      {sparkSvg && (
-        <div style={{marginTop:4}}>
-          <div style={{fontSize:10, color:'#4a5568', marginBottom:2}}>Daily PnL — last 30 days</div>
-          {sparkSvg}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── Data Freshness Card ──────────────────────────────────────────────────────
-function DataFreshnessCard() {
-  const { data, loading } = useApi("/stale_forecasts_summary", [], 60000);
-  if (loading) return null;
-  const models = data?.models || [];
-  const affected = data?.affected_positions ?? 0;
-  const threshold = data?.stale_threshold_hours ?? 48;
-
-  function modelColor(hrs) {
-    if (hrs == null) return '#fc8181';
-    if (hrs <= threshold * 0.5) return '#68d391';
-    if (hrs <= threshold) return '#f6ad55';
-    return '#fc8181';
-  }
-  function modelLabel(hrs) {
-    if (hrs == null) return 'no data';
-    if (hrs < 1) return '<1h ago';
-    if (hrs < 24) return `${hrs}h ago`;
-    return `${(hrs/24).toFixed(1)}d ago`;
-  }
-
-  return (
-    <div className="card" style={{padding:'16px 20px'}}>
-      <div style={{display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:12}}>
-        <h3 style={{margin:0}}>Data Freshness</h3>
-        {affected > 0
-          ? <span className="pill warn">{affected} position{affected !== 1 ? 's' : ''} affected</span>
-          : <span className="pill good">All positions have fresh data</span>}
-      </div>
-      <div style={{display:'flex', gap:10, flexWrap:'wrap'}}>
-        {models.map(m => {
-          const hrs = m.hours_since_fetch;
-          const col = modelColor(hrs);
-          const isStale = hrs != null && hrs > threshold;
-          return (
-            <div key={m.model_name} style={{
-              background:'#12172a', border:`1px solid ${isStale ? '#742a2a' : '#2d3748'}`,
-              borderRadius:8, padding:'8px 12px', minWidth:90, textAlign:'center'
-            }}>
-              <div style={{fontSize:12, fontWeight:600, color: col}}>{m.model_name}</div>
-              <div style={{fontSize:11, color:'#718096', marginTop:2}}>{modelLabel(hrs)}</div>
-              {isStale && <div style={{fontSize:10, color:'#fc8181', marginTop:2}}>⚠ stale</div>}
-            </div>
-          );
-        })}
-      </div>
-      {affected > 0 && (
-        <div style={{fontSize:11, color:'#f6ad55', marginTop:10}}>
-          ⚠ {affected} open position{affected !== 1 ? 's have' : ' has'} forecast data older than {threshold}h. Signals less reliable until next bot cycle updates forecasts.
-        </div>
-      )}
-      {affected === 0 && (
-        <div style={{fontSize:11, color:'#718096', marginTop:6}}>
-          0 positions with stale individual forecasts
-        </div>
-      )}
-      <div style={{fontSize:10, color:'#4a5568', marginTop:6}}>Stale threshold: {threshold}h (from bot params)</div>
-    </div>
-  );
-}
-
-// ─── Backtest Summary Card ────────────────────────────────────────────────────
-function BacktestSummaryCard({ open, setOpen }) {
-  const { data, loading } = useApi("/backtest_summary", [], 0);
-  return (
-    <div>
-      <button onClick={() => setOpen(!open)} style={{
-        width:'100%', background:'#1a1d2e', border:'1px solid #2d3748', borderRadius:8,
-        padding:'10px 16px', color:'#a0aec0', cursor:'pointer', textAlign:'left',
-        fontSize:14, fontWeight:600, display:'flex', alignItems:'center', gap:8
-      }}>
-        <span style={{fontSize:12}}>{open ? '▾' : '▸'}</span> Walk-Forward Backtest Results (last run)
-      </button>
-      {open && !loading && data && !data.error && (
-        <div className="card" style={{marginTop:8, borderTop:'2px solid #2d3748'}}>
-          <div style={{background:'#3d2000', border:'1px solid #b7791f', borderRadius:8, padding:'10px 14px', marginBottom:12, fontSize:12, color:'#fbd38d', lineHeight:1.6}}>
-            ⚠ <strong>Historical simulation only.</strong> No slippage, no market impact modeled. These are NOT your actual results.
-            Your real paper PnL is visible in the StatusBar above (Realized PnL and Equity MTM chips).
-          </div>
-          <div style={{display:'flex', gap:16, flexWrap:'wrap', marginBottom:12}}>
-            {[
-              {label:'Win Rate', val: data.win_rate != null ? (data.win_rate*100).toFixed(1)+'%' : '—'},
-              {label:'Sharpe', val: data.sharpe != null ? data.sharpe.toFixed(2) : '—'},
-              {label:'Brier', val: data.brier_score != null ? data.brier_score.toFixed(3) : '—'},
-              {label:'Simulated PnL (optimistic)', val: data.total_pnl != null ? '$'+data.total_pnl.toLocaleString() : '—'},
-              {label:'Trades', val: data.trades_executed != null ? data.trades_executed.toLocaleString() : '—'},
-              {label:'Markets Sim.', val: data.markets_simulated != null ? data.markets_simulated.toLocaleString() : '—'},
-            ].map(item => (
-              <div key={item.label} style={{background:'#12172a', border:'1px solid #2d3748', borderRadius:8, padding:'8px 14px', textAlign:'center', minWidth:90}}>
-                <div style={{fontSize:11, color:'#718096'}}>{item.label}</div>
-                <div style={{fontSize:15, fontWeight:700, color:'#e2e8f0', marginTop:2}}>{item.val}</div>
-              </div>
-            ))}
-          </div>
-          <div style={{fontSize:11, color:'#718096', marginBottom:8}}>Last run: {data.last_run ? new Date(data.last_run).toLocaleString() : '—'} · {data.total_cities} cities · <span style={{color:'#f6ad55'}}>Note: no slippage/impact modeled</span></div>
-          {(data.top_cities || []).length > 0 && (
-            <div style={{display:'flex', gap:12}}>
-              <div>
-                <div style={{fontSize:11, color:'#68d391', marginBottom:4}}>Top Cities</div>
-                {(data.top_cities || []).map(c => <div key={c.city} style={{fontSize:12}}>{c.city}: {c.win_rate != null ? (c.win_rate*100).toFixed(0)+'%' : '—'}</div>)}
-              </div>
-              <div style={{marginLeft:20}}>
-                <div style={{fontSize:11, color:'#fc8181', marginBottom:4}}>Bottom Cities</div>
-                {(data.bottom_cities || []).map(c => <div key={c.city} style={{fontSize:12}}>{c.city}: {c.win_rate != null ? (c.win_rate*100).toFixed(0)+'%' : '—'}</div>)}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-      {open && data?.error && <div className="error-msg" style={{marginTop:8}}>{data.error}</div>}
-    </div>
-  );
-}
-
-// ─── Tab 1: Live Trading ────────────────────────────────────────────────────
-function Tab1() {
-  const [diagOpen, setDiagOpen] = React.useState(false);
-  const [chartsOpen, setChartsOpen] = React.useState(false);
-  const [backtestOpen, setBacktestOpen] = React.useState(false);
-  const { data: positions, loading: posLoading } = useApi("/positions?status=open&limit=200", [], 15000);
-  const { data: posHealth } = useApi("/position_health", [], 15000);
-  const { data: allocations } = useApi("/allocations", [], 60000);
-  const { data: cityPerf } = useApi("/city_performance", [], 60000);
-  const { data: daily } = useApi("/daily_pnl", [], 60000);
-
-  const healthById = React.useMemo(() => {
-    const m = {};
-    (posHealth || []).forEach(h => { m[h.id] = h; });
-    return m;
-  }, [posHealth]);
-
-  const totalNotional = (positions || []).reduce((s, p) => s + (p.size_usd || 0), 0);
-
-  function CollapsibleBtn({ open, setOpen, label }) {
-    return (
-      <button onClick={() => setOpen(!open)} style={{
-        width:'100%', background:'#1a1d2e', border:'1px solid #2d3748', borderRadius:8,
-        padding:'10px 16px', color:'#a0aec0', cursor:'pointer', textAlign:'left',
-        fontSize:14, fontWeight:600, display:'flex', alignItems:'center', gap:8
-      }}>
-        <span style={{fontSize:12}}>{open ? '▾' : '▸'}</span> {label}
-      </button>
-    );
-  }
-
-  return (
-    <div className="grid" style={{gap: 16}}>
-
-      {/* ── PnL Over Time + Data Freshness ── */}
-      <div className="grid grid-2">
-        <PnLTimeseriesCard />
-        <DataFreshnessCard />
-      </div>
-
-      {/* ── HERO: Active Positions ── */}
-      <div className="card">
-        <div className="section-header">
-          <h2>
-            Active Positions
-            <span style={{color:'#718096', fontWeight:400, fontSize:13, marginLeft:10}}>
-              {positions?.length ?? '…'} open · ${totalNotional.toLocaleString('en-US', {maximumFractionDigits:0})} notional
-              {positions?.length < 53 && positions?.length === 200 ? ' (showing max 200)' : ''}
-            </span>
-          </h2>
-        </div>
-        {posLoading ? <div className="loading">Loading…</div> : (
-          <div style={{overflowX:'auto'}}>
-            <table>
-              <thead><tr>
-                <th title="City where weather market is traded">City</th>
-                <th title="Settlement date of the contract">Date</th>
-                <th title="YES = betting it will be above threshold; NO = below">Side</th>
-                <th title="Entry price (probability) at time of trade">Entry</th>
-                <th title="Last-cycle snapshot price — NOT real-time. Updated each bot cycle.">Mark¹</th>
-                <th title="Position size in USD">Size</th>
-                <th title="Edge at entry (bot fair value minus executable price)">Edge</th>
-                <th title="Bot's fair value probability at time of entry">Conf@Entry</th>
-                <th title="Time to resolution (settlement) — color: green >48h, amber 24-48h, orange 12-24h, red <12h">TTR</th>
-                <th title="Estimated unrealized PnL based on mark price vs entry price">Unreal. PnL</th>
-                <th title="Strategy that generated this trade">Strategy</th>
-                <th title="Exit proximity alerts and data quality warnings">Alert</th>
-              </tr></thead>
-              <tbody>
-                {(positions || []).map(p => {
-                  const h = healthById[p.id] || {};
-                  const hoursLeft = h.hours_to_settlement;
-                  const hoursColor = hoursLeft == null ? '#718096'
-                    : hoursLeft > 48 ? '#68d391'
-                    : hoursLeft > 24 ? '#f6ad55'
-                    : hoursLeft > 12 ? '#ed8936'
-                    : '#fc8181';
-                  const exit = h.exit_proximity || {};
-                  const pnlPct = h.unrealized_pnl_pct || 0;
-                  const isStale = exit.stale_forecast && exit.stale_forecast !== 'ok';
-                  const isNearThresh = p.distance_to_threshold_f != null && p.distance_to_threshold_f < 1;
-                  const isWatch = pnlPct > 20 && (isStale || isNearThresh);
-                  let exitLabel = null, exitTone = 'good', exitTitle = '';
-                  if (exit.pre_settlement && exit.pre_settlement !== 'safe' && exit.pre_settlement !== 'approaching' && exit.pre_settlement !== 'unknown') {
-                    exitLabel = `⚡ ${exit.pre_settlement}`; exitTone = 'bad';
-                  } else if (exit.pre_settlement === 'approaching') {
-                    exitLabel = '⏰ soon'; exitTone = 'warn';
-                  } else if (isWatch) {
-                    exitLabel = '⚠ Watch'; exitTone = 'warn';
-                    exitTitle = `PnL ${pnlPct.toFixed(1)}%, ${isStale ? 'forecast aging' : 'near threshold'}. Data risk increasing.`;
-                  } else if (isStale) {
-                    exitLabel = '⚠ stale forecast'; exitTone = 'warn';
-                  }
-                  const mark = p.current_price;
-                  const markColor = mark != null && p.entry_price != null
-                    ? (p.side === 'YES' ? (mark >= p.entry_price ? '#68d391' : '#fc8181') : (mark <= p.entry_price ? '#68d391' : '#fc8181'))
-                    : '#718096';
-                  return (
-                    <tr key={`pos-${p.id}`}>
-                      <td style={{fontWeight:600}}>{p.city}</td>
-                      <td style={{fontSize:12, color:'#a0aec0'}}>{fmtMonthDay(p.target_date)}</td>
-                      <td><span className={p.side === 'YES' ? 'pos' : 'neg'}>{p.side}</span></td>
-                      <td>{fmt(p.entry_price, 3)}</td>
-                      <td style={{color: markColor}}>{mark != null ? fmt(mark, 3) : <span style={{color:'#4a5568'}}>—</span>}</td>
-                      <td>${fmt(p.size_usd, 0)}</td>
-                      <td>{p.edge_at_entry != null ? fmt(p.edge_at_entry, 3) : <span style={{color:'#4a5568'}}>—</span>}</td>
-                      <td style={{fontSize:12, color:'#90cdf4'}}>{p.fair_value_at_entry != null ? `${(p.fair_value_at_entry * 100).toFixed(0)}%` : <span style={{color:'#4a5568'}}>—</span>}</td>
-                      <td style={{color: hoursColor, fontWeight:600, fontSize:12}}>
-                        {hoursLeft != null
-                          ? <span title={p.target_date}>{fmtMonthDay(p.target_date)} · {Math.round(hoursLeft)}h</span>
-                          : <span style={{color:'#4a5568'}}>—</span>}
-                      </td>
-                      <td>{h.unrealized_pnl != null
-                        ? <>{fmtPnl(h.unrealized_pnl)}{h.unrealized_pnl_pct != null ? <span style={{fontSize:11, color:'#718096'}}> ({h.unrealized_pnl_pct}%)</span> : ''}</>
-                        : <span style={{color:'#4a5568'}}>—</span>}
-                      </td>
-                      <td style={{fontSize:12, color:'#a0aec0'}}>{p.strategy_name}</td>
-                      <td>{exitLabel ? <span className={`pill ${exitTone}`} title={exitTitle}>{exitLabel}</span> : <span style={{color:'#2d3748'}}>—</span>}</td>
-                    </tr>
-                  );
-                })}
-                {(!positions || positions.length === 0) && (
-                  <tr><td colSpan={12} style={{textAlign:'center', color:'#718096', padding:24}}>No open positions</td></tr>
-                )}
-              </tbody>
-            </table>
-            <div style={{fontSize:11, color:'#4a5568', marginTop:8}}>
-              ¹ <strong style={{color:'#718096'}}>Mark timing:</strong> current_price is updated by the bot each cycle when it re-prices open positions. It is NOT a live market feed — it reflects the last time the bot ran, which could be minutes to hours ago. Do not treat Mark as a real-time quote. · Conf@Entry = fair_value when position opened · TTR color: green &gt;48h, amber 24-48h, orange 12-24h, red &lt;12h
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* ── Allocation + City Performance ── */}
-      <div className="grid grid-2">
-        <div className="card">
-          <h3>Strategy Allocation</h3>
-          {(allocations || []).map(a => (
-            <div key={a.strategy_name} style={{display:'flex', justifyContent:'space-between', fontSize:13, padding:'5px 0', borderBottom:'1px solid #1e2433'}}>
-              <span>{a.strategy_name}</span>
-              <span className="neutral">${fmt(a.total_exposure || 0)} · {a.open_positions}p</span>
-            </div>
-          ))}
-          {(!allocations || allocations.length === 0) && <div className="stat-sub">No open positions</div>}
-        </div>
-        <div className="card">
-          <h3>City Performance</h3>
-          <div style={{overflowX:'auto'}}>
-            <table>
-              <thead><tr>
-                <th title="City code">City</th>
-                <th title="Currently open positions">Open</th>
-                <th title="Open position notional in USD">Open $</th>
-                <th title="Total historical trades (settled)">Trades</th>
-                <th title="Win rate (settled trades)">Win%</th>
-                <th title="Total realized PnL">PnL</th>
-                <th title="Average PnL per trade">Avg</th>
-              </tr></thead>
-              <tbody>
-                {(cityPerf || []).map((c, i) => (
-                  <tr key={i}>
-                    <td style={{fontWeight:600}}>{c.city}</td>
-                    <td style={{color:'#90cdf4'}}>{c.open_now > 0 ? c.open_now : <span style={{color:'#2d3748'}}>—</span>}</td>
-                    <td style={{fontSize:12}}>{c.open_notional > 0 ? `$${fmt(c.open_notional, 0)}` : <span style={{color:'#2d3748'}}>—</span>}</td>
-                    <td>{c.total_trades}</td>
-                    <td style={{color: c.win_rate >= 0.55 ? '#68d391' : c.win_rate >= 0.45 ? '#f6ad55' : '#fc8181'}}>{fmtPct(c.win_rate)}</td>
-                    <td>{fmtPnl(c.total_pnl)}</td>
-                    <td style={{fontSize:12}}>{fmtPnl(c.avg_pnl)}</td>
-                  </tr>
-                ))}
-                {(!cityPerf || cityPerf.length === 0) && (
-                  <tr><td colSpan={7} style={{textAlign:'center', color:'#718096', padding:18}}>No settled trades yet</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      {/* ── Charts (collapsible) ── */}
-      <div>
-        <CollapsibleBtn open={chartsOpen} setOpen={setChartsOpen} label="Charts — Cumulative P&L, Daily W/L" />
-        {chartsOpen && (
-          <div className="grid grid-2" style={{marginTop:12}}>
-            <div className="card"><h3>Cumulative P&L</h3><BankrollChart daily={daily} /></div>
-            <div className="card"><h3>Daily Wins / Losses (last 30d)</h3><DailyBarsChart daily={daily} /></div>
-          </div>
-        )}
-      </div>
-
-      {/* ── Backtest Summary (collapsible) ── */}
-      <BacktestSummaryCard open={backtestOpen} setOpen={setBacktestOpen} />
-
-      {/* ── Diagnostics (collapsible) ── */}
-      <div>
-        <CollapsibleBtn open={diagOpen} setOpen={setDiagOpen} label="Diagnostics — Cycle, Truth Center, Signals, Markets" />
-        {diagOpen && (
-          <div className="grid" style={{gap:16, marginTop:12}}>
-            <ProfitabilityHealth />
-            <CycleSummaryCard />
-            <LastCyclePanel />
-            <TruthCenter />
-            <DecisionCockpit />
-            <MarketExplorerCard />
-          </div>
-        )}
-      </div>
-
-    </div>
-  );
-}
-
-// ─── Tab 2: Strategy Performance ────────────────────────────────────────────
-function Tab2() {
-  const { data: perf } = useApi("/strategy_performance");
-  const { data: brier } = useApi("/brier_trend");
-  const { data: mfemae } = useApi("/mfe_mae?limit=200");
-
-  return (
-    <div className="grid" style={{gap: 20}}>
-      <div className="card">
-        <h2 style={{marginBottom: 16}}>Per-Strategy KPIs</h2>
-        <table>
-          <thead><tr>
-            <th>Strategy</th><th>Type</th><th>Trades</th><th>Win Rate</th>
-            <th>Total P&L</th><th>Avg P&L</th><th>Avg Hold (h)</th>
-            <th>Avg MFE</th><th>Avg MAE</th>
-          </tr></thead>
-          <tbody>
-            {(perf || []).map((s, i) => (
-              <tr key={i}>
-                <td><strong>{s.strategy_name}</strong></td>
-                <td>{s.is_shadow ? <span className="tag shadow">Shadow</span> : <span className="tag open">Live</span>}</td>
-                <td>{s.trade_count}</td>
-                <td>{fmtPct(s.win_rate)}</td>
-                <td>{fmtPnl(s.total_pnl)}</td>
-                <td>{fmtPnl(s.avg_pnl)}</td>
-                <td>{fmt(s.avg_hold_hours, 1)}</td>
-                <td>{fmt(s.avg_mfe, 3)}</td>
-                <td>{fmt(s.avg_mae, 3)}</td>
-              </tr>
-            ))}
-            {(!perf || perf.length === 0) && (
-              <tr><td colSpan={9} style={{textAlign: 'center', color: '#718096', padding: 24}}>No resolved trades yet</td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      <div className="grid grid-2">
-        <div className="card">
-          <h3>Brier Score Trend</h3>
-          {(brier || []).length === 0
-            ? <div className="stat-sub">No data yet</div>
-            : <table>
-                <thead><tr><th>Strategy</th><th>Date</th><th>Avg Brier</th><th>N</th></tr></thead>
-                <tbody>
-                  {(brier || []).slice(-20).map((b, i) => (
-                    <tr key={i}>
-                      <td>{b.strategy_name}</td>
-                      <td>{b.date}</td>
-                      <td className={b.avg_brier < 0.2 ? 'pos' : 'neg'}>{fmt(b.avg_brier, 4)}</td>
-                      <td>{b.n}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-          }
-        </div>
-
-        <div className="card">
-          <h3>MFE vs MAE (last 200 trades)</h3>
-          {(mfemae || []).length === 0
-            ? <div className="stat-sub">No data yet</div>
-            : <table>
-                <thead><tr><th>Strategy</th><th>City</th><th>MFE</th><th>MAE</th><th>P&L</th></tr></thead>
-                <tbody>
-                  {(mfemae || []).slice(0, 15).map((m, i) => (
-                    <tr key={i}>
-                      <td>{m.strategy_name}</td>
-                      <td>{m.city}</td>
-                      <td className="pos">{fmt(m.mfe, 3)}</td>
-                      <td className="neg">{fmt(m.mae, 3)}</td>
-                      <td>{fmtPnl(m.realized_pnl)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-          }
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ─── Tab 3: Autoresearch ─────────────────────────────────────────────────────
-function Tab3() {
-  const { data: exps } = useApi("/experiments?limit=30");
-  const { data: candidates } = useApi("/promotion_candidates");
-  const [running, setRunning] = React.useState(false);
-  const [runResult, setRunResult] = React.useState(null);
-
-  function runExperiment() {
-    setRunning(true);
-    setRunResult(null);
-    fetch(API + "/autoresearch/run", { method: "POST" })
-      .then(r => r.json())
-      .then(d => { setRunResult(d); setRunning(false); })
-      .catch(e => { setRunResult({ error: e.message }); setRunning(false); });
-  }
-
-  return (
-    <div className="grid" style={{gap: 20}}>
-      {/* Run button */}
-      <div className="card" style={{display:'flex', alignItems:'center', gap:16, padding:16}}>
-        <button
-          onClick={runExperiment}
-          disabled={running}
-          style={{background: running ? '#2d3748' : '#2b6cb0', color:'#fff', border:'none', padding:'8px 20px', borderRadius:6, cursor: running ? 'not-allowed' : 'pointer', fontWeight:600}}
-        >
-          {running ? "Running…" : "▶ Run Experiment"}
-        </button>
-        {runResult && !runResult.error && (
-          <span style={{fontSize:13}}>
-            Experiment <code>{runResult.experiment_id}</code> &nbsp;
-            baseline={fmt(runResult.baseline_brier,4)} → candidate={fmt(runResult.candidate_brier,4)} &nbsp;
-            <span className={runResult.improvement_pct > 0 ? 'pos' : 'neg'}>
-              {runResult.improvement_pct > 0 ? "+" : ""}{fmt(runResult.improvement_pct,1)}%
-            </span>
-            {runResult.promoted && <span className="tag promoted" style={{marginLeft:8}}>PROMOTED</span>}
-          </span>
-        )}
-        {runResult?.error && <span className="error-msg">{runResult.error}</span>}
-      </div>
-      {/* Promotion candidates */}
-      {candidates && candidates.length > 0 && (
-        <div className="card" style={{border: '1px solid #3182ce'}}>
-          <h3 style={{color: '#63b3ed'}}>⭐ Promotion Candidates</h3>
-          <table>
-            <thead><tr><th>Strategy</th><th>Score</th><th>Trades</th><th>Win Rate</th><th>Brier</th><th>Computed At</th></tr></thead>
-            <tbody>
-              {candidates.map((c, i) => (
-                <tr key={i}>
-                  <td><strong>{c.strategy_name}</strong></td>
-                  <td className="pos">{fmt(c.score, 1)}</td>
-                  <td>{c.trade_count}</td>
-                  <td>{fmtPct(c.win_rate)}</td>
-                  <td>{fmt(c.avg_brier, 4)}</td>
-                  <td style={{fontSize: 11, color: '#718096'}}>{(c.computed_at || "").substring(0, 16)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* Experiment registry */}
-      <div className="card">
-        <h2 style={{marginBottom: 16}}>Experiment Registry</h2>
-        <table>
-          <thead><tr>
-            <th>ID</th><th>Description</th><th>Baseline Brier</th><th>Candidate Brier</th>
-            <th>Improvement</th><th>Trades</th><th>Status</th><th>Date</th>
-          </tr></thead>
-          <tbody>
-            {(exps || []).map(e => (
-              <tr key={e.id}>
-                <td style={{fontFamily: 'monospace', fontSize: 12}}>{e.id}</td>
-                <td style={{maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis'}}>{e.description}</td>
-                <td>{fmt(e.baseline_brier, 4)}</td>
-                <td>{fmt(e.candidate_brier, 4)}</td>
-                <td className={e.improvement_pct > 0 ? 'pos' : 'neg'}>
-                  {e.improvement_pct != null ? (e.improvement_pct > 0 ? "+" : "") + fmt(e.improvement_pct, 1) + "%" : "—"}
-                </td>
-                <td>{e.trade_count ?? "—"}</td>
-                <td><StatusTag status={e.status} /></td>
-                <td style={{fontSize: 11, color: '#718096'}}>{(e.created_at || "").substring(0, 16)}</td>
-              </tr>
-            ))}
-            {(!exps || exps.length === 0) && (
-              <tr><td colSpan={8} style={{textAlign: 'center', color: '#718096', padding: 24}}>
-                No experiments yet. Run: <code>python main.py --autoresearch</code>
-              </td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
-
-// ─── Tab 4: Forecast Quality ─────────────────────────────────────────────────
-function Tab4() {
-  const { data: bias } = useApi("/forecast_bias");
-  const { data: agreement } = useApi("/model_agreement");
-  const { data: scatter } = useApi("/settlement_vs_forecast");
-  const { data: matrix } = useApi("/model_accuracy_matrix", [], 120000);
-
-  return (
-    <div className="grid" style={{gap: 20}}>
-      <div className="grid grid-2">
-        <div className="card">
-          <h3>Per-City, Per-Model Bias</h3>
-          <table>
-            <thead><tr><th>City</th><th>Model</th><th>N</th><th>Bias (°F)</th><th>MAE (°F)</th></tr></thead>
-            <tbody>
-              {(bias || []).map((b, i) => (
-                <tr key={i}>
-                  <td>{b.city}</td>
-                  <td>{b.model_name}</td>
-                  <td>{b.n_obs}</td>
-                  <td className={Math.abs(b.bias_f) < 1 ? 'pos' : 'neg'}>{fmt(b.bias_f, 2)}</td>
-                  <td>{fmt(b.mae_f, 2)}</td>
-                </tr>
-              ))}
-              {(!bias || bias.length === 0) && (
-                <tr><td colSpan={5} style={{textAlign: 'center', color: '#718096', padding: 24}}>
-                  No resolved forecasts yet
-                </td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="card">
-          <h3>Model Agreement (recent)</h3>
-          <table>
-            <thead><tr><th>City</th><th>Date</th><th>Models</th><th>Mean High</th><th>Spread</th></tr></thead>
-            <tbody>
-              {(agreement || []).slice(0, 15).map((a, i) => (
-                <tr key={i}>
-                  <td>{a.city}</td>
-                  <td>{a.target_date}</td>
-                  <td>{a.n_models}</td>
-                  <td>{fmt(a.mean_high_f, 1)}°F</td>
-                  <td className={a.spread_f > 5 ? 'neg' : 'pos'}>{fmt(a.spread_f, 1)}°F</td>
-                </tr>
-              ))}
-              {(!agreement || agreement.length === 0) && (
-                <tr><td colSpan={5} style={{textAlign: 'center', color: '#718096', padding: 24}}>No forecasts yet</td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div className="card">
-        <h3>Settlement vs Forecast (residuals)</h3>
-        <table>
-          <thead><tr><th>City</th><th>Model</th><th>Date</th><th>Predicted</th><th>Actual</th><th>Residual</th></tr></thead>
-          <tbody>
-            {(scatter || []).slice(0, 20).map((s, i) => (
-              <tr key={i}>
-                <td>{s.city}</td>
-                <td>{s.model_name}</td>
-                <td>{s.target_date}</td>
-                <td>{fmt(s.predicted_high_f, 1)}°F</td>
-                <td>{fmt(s.actual_high_f, 1)}°F</td>
-                <td className={Math.abs(s.residual) < 2 ? 'pos' : 'neg'}>{fmt(s.residual, 1)}°F</td>
-              </tr>
-            ))}
-            {(!scatter || scatter.length === 0) && (
-              <tr><td colSpan={6} style={{textAlign: 'center', color: '#718096', padding: 24}}>No settlement data yet</td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      {matrix && !matrix.note && matrix.models && matrix.models.length > 0 && (
-        <div className="card">
-          <h3>Model Accuracy Matrix (MAE °F by City × Model)</h3>
-          <div style={{fontSize:11, color:'#718096', marginBottom:8}}>
-            Green = MAE &lt; 2.0°F · Amber = 2.0–3.0°F · Red = &gt; 3.0°F · Min {3} settlements per cell
-          </div>
-          <div style={{overflowX:'auto'}}>
-            <table>
-              <thead>
-                <tr>
-                  <th>City</th>
-                  {matrix.models.map(m => <th key={m}>{m}</th>)}
-                </tr>
-              </thead>
-              <tbody>
-                {matrix.cities.map(city => (
-                  <tr key={city}>
-                    <td style={{fontWeight:600}}>{city}</td>
-                    {matrix.models.map(model => {
-                      const cell = matrix.matrix[city]?.[model];
-                      if (!cell) return <td key={model} style={{color:'#2d3748'}}>—</td>;
-                      const mae = cell.mae_f;
-                      const color = mae < 2.0 ? '#68d391' : mae < 3.0 ? '#f6ad55' : '#fc8181';
-                      return (
-                        <td key={model} style={{color}} title={`bias: ${cell.bias_f >= 0 ? '+' : ''}${cell.bias_f}°F · n=${cell.n_obs}`}>
-                          {fmt(mae, 2)}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-      {matrix?.note && (
-        <div className="card">
-          <h3>Model Accuracy Matrix</h3>
-          <div style={{color:'#718096', fontSize:13}}>{matrix.note}</div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── Tab 5: History ──────────────────────────────────────────────────────────
-function Tab5() {
-  const { data: closed, loading: closedLoading } = useApi("/positions?status=closed&limit=100");
-  const { data: daily, loading: dailyLoading } = useApi("/daily_pnl");
-
-  return (
-    <div className="grid" style={{gap: 20}}>
-      {/* Daily PnL History */}
-      <div className="card">
-        <h2 style={{marginBottom: 16}}>Daily P&L History</h2>
-        {dailyLoading ? <div className="loading">Loading...</div> : (
-          <table>
-            <thead><tr>
-              <th>Date</th><th>Realized P&L</th><th>Cumulative P&L</th>
-              <th>Trades</th><th>Wins</th><th>Win Rate</th>
-            </tr></thead>
-            <tbody>
-              {(daily || []).map((d, i) => (
-                <tr key={i}>
-                  <td>{d.date}</td>
-                  <td>{fmtPnl(d.realized_pnl)}</td>
-                  <td>{fmtPnl(d.cumulative_pnl)}</td>
-                  <td>{d.num_trades}</td>
-                  <td>{d.num_wins}</td>
-                  <td>{d.win_rate != null ? fmtPct(d.win_rate) : "—"}</td>
-                </tr>
-              ))}
-              {(!daily || daily.length === 0) && (
-                <tr><td colSpan={6} style={{textAlign: 'center', color: '#718096', padding: 24}}>No daily P&L data yet</td></tr>
-              )}
-            </tbody>
-          </table>
-        )}
-      </div>
-
-      {/* Closed Positions */}
-      <div className="card">
-        <h2 style={{marginBottom: 16}}>Closed Positions</h2>
-        {closedLoading ? <div className="loading">Loading...</div> : (
-          <table>
-            <thead><tr>
-              <th>Ticker</th><th>City</th><th>Strategy</th><th>Side</th>
-              <th>Entry</th><th>Exit</th><th>Size</th><th>P&L</th>
-              <th>Hold (h)</th><th>Status</th><th>Closed</th>
-            </tr></thead>
-            <tbody>
-              {(closed || []).map(p => (
-                <tr key={p.id}>
-                  <td style={{fontFamily: 'monospace', fontSize: 12}}>{p.ticker}</td>
-                  <td>{p.city}</td>
-                  <td>{p.strategy_name}</td>
-                  <td><span className={p.side === 'YES' ? 'pos' : 'neg'}>{p.side}</span></td>
-                  <td>{fmt(p.entry_price, 3)}</td>
-                  <td>{fmt(p.exit_price, 3)}</td>
-                  <td>${fmt(p.size_usd)}</td>
-                  <td>{fmtPnl(p.realized_pnl)}</td>
-                  <td>{fmt(p.hold_time_hours, 1)}</td>
-                  <td><StatusTag status={p.status} /></td>
-                  <td style={{fontSize: 11, color: '#718096'}}>{(p.closed_at || "").substring(0, 16)}</td>
-                </tr>
-              ))}
-              {(!closed || closed.length === 0) && (
-                <tr><td colSpan={11} style={{textAlign: 'center', color: '#718096', padding: 24}}>No closed positions yet</td></tr>
-              )}
-            </tbody>
-          </table>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// ─── Tab 6: Sidecars & Research ──────────────────────────────────────────────
-function Tab6() {
-  const { data: sidecars } = useApi("/sidecars_status", [], 30000);
-  const { data: candidates } = useApi("/promotion_candidates", [], 30000);
-  const { data: arStatus } = useApi("/autoresearch_status", [], 30000);
-  const { data: exps } = useApi("/experiments?limit=20", [], 60000);
-  const { data: split } = useApi("/pnl_split", [], 60000);
-  const { data: expPlatform } = useApi("/experiment_platform_status", null, 60000);
-  const { data: sysInv } = useApi("/system_inventory", null, 300000);
-  const [invModalOpen, setInvModalOpen] = React.useState(false);
-
-  function stageColor(stage) {
-    if (stage === 'SHADOW') return '#d6bcfa';
-    if (stage === 'PAPER_SMALL') return '#90cdf4';
-    if (stage === 'PAPER_FULL') return '#9ae6b4';
-    if (stage === 'LIVE') return '#68d391';
-    return '#a0aec0';
-  }
-
-  function fmtUsd(v) {
-    return '$' + Math.abs(v).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
-  }
-
-  function workerStatusColor(s) {
-    if (s === 'healthy') return '#68d391';
-    if (s === 'stale') return '#f6e05e';
-    return '#fc8181';
-  }
-
-  return (
-    <div className="grid" style={{gap: 20}}>
-
-      {/* Experiment Platform Status */}
-      <div className="card">
-        <h3>Experiment Platform</h3>
-        {expPlatform == null ? (
-          <div className="stat-sub">Loading…</div>
-        ) : expPlatform.status === 'no_db' ? (
-          <div className="stat-sub" style={{color:'#fc8181'}}>No experiment DB yet — start the worker.</div>
-        ) : (
-          <div style={{display:'flex', gap:32, flexWrap:'wrap', fontSize:13, marginTop:8}}>
-            <div><div style={{color:'#718096', fontSize:11}}>Snapshots</div><strong>{expPlatform.snapshots}</strong></div>
-            <div><div style={{color:'#718096', fontSize:11}}>Decisions</div><strong>{expPlatform.decisions}</strong></div>
-            <div><div style={{color:'#718096', fontSize:11}}>Settled</div><strong>{expPlatform.settled_decisions}</strong></div>
+        <section class="hero">
+          <div class="hero-top">
             <div>
-              <div style={{color:'#718096', fontSize:11}}>Worker</div>
-              <strong style={{color: workerStatusColor(expPlatform.worker_status)}}>{expPlatform.worker_status}</strong>
+              <div class="eyebrow">Current phase</div>
+              <h1 style="font-size: clamp(1.8rem, 4vw, 2.8rem);">${escapeHtml(hero.current_phase || "unknown")}</h1>
             </div>
-            <div style={{fontSize:11, color:'#718096', alignSelf:'flex-end'}}>
-              Last heartbeat: {expPlatform.last_heartbeat ? expPlatform.last_heartbeat.substring(0,19).replace('T',' ') : '—'}
+            <div class="status-pill ${statusClass(hero.overall_status)}">${escapeHtml(hero.overall_status || "UNKNOWN")}</div>
+          </div>
+          <div class="subtitle">${escapeHtml(hero.one_line_explanation || "No summary available.")}</div>
+          <div class="hero-grid">
+            <div class="metric">
+              <div class="metric-label">Current blocker</div>
+              <div class="metric-note">${escapeHtml(hero.current_blocker || "No blocker.")}</div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">Next allowed step</div>
+              <div class="metric-note">${escapeHtml(hero.next_allowed_step || "No next step recorded.")}</div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">Last updated</div>
+              <div class="metric-note">${formatTimestamp(hero.last_updated)}</div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">Freshness</div>
+              <div class="metric-value">${escapeHtml((activity.freshness || {}).label || "unknown")}</div>
+              <div class="metric-note">${escapeHtml((activity.freshness || {}).age_minutes ?? "—")} minutes since latest public capture</div>
             </div>
           </div>
-        )}
-      </div>
+        </section>
 
-      {/* System Inventory */}
-      <div className="card">
-        <h3 style={{marginBottom:8}}>System Inventory</h3>
-        {sysInv == null || sysInv.error ? (
-          <div className="stat-sub" style={{color:'#718096'}}>
-            Not generated yet — run: <code>python3 scripts/generate_system_inventory.py</code>
-          </div>
-        ) : (
-          <div>
-            <div style={{display:'flex', gap:24, flexWrap:'wrap', fontSize:13, marginBottom:10}}>
-              <div><div style={{color:'#718096', fontSize:11}}>Total modules</div><strong>{sysInv.summary.total_modules}</strong></div>
-              {Object.entries(sysInv.summary.by_status).map(([k,v]) => (
-                <div key={k}><div style={{color:'#718096', fontSize:11}}>{k}</div><strong>{v}</strong></div>
-              ))}
-            </div>
-            <button onClick={() => setInvModalOpen(true)}
-              style={{fontSize:12, padding:'4px 10px', background:'#2d3748', border:'1px solid #4a5568', borderRadius:4, color:'#e2e8f0', cursor:'pointer'}}>
-              View JSON
-            </button>
-          </div>
-        )}
-        {invModalOpen && (
-          <div style={{position:'fixed', top:0, left:0, right:0, bottom:0, background:'rgba(0,0,0,0.7)', zIndex:1000, display:'flex', alignItems:'center', justifyContent:'center'}}
-               onClick={() => setInvModalOpen(false)}>
-            <div style={{background:'#1a202c', border:'1px solid #4a5568', borderRadius:8, padding:24, maxWidth:800, maxHeight:'80vh', overflow:'auto', width:'90%'}}
-                 onClick={e => e.stopPropagation()}>
-              <div style={{display:'flex', justifyContent:'space-between', marginBottom:12}}>
-                <strong>system_inventory.json</strong>
-                <button onClick={() => setInvModalOpen(false)}
-                  style={{background:'none', border:'none', color:'#a0aec0', cursor:'pointer', fontSize:16}}>✕</button>
+        <section class="section-grid">
+          <article class="panel">
+            <h2>Collection &amp; corpus status</h2>
+            <div class="metric-grid">
+              <div class="metric">
+                <div class="metric-label">Full-market rows</div>
+                <div class="metric-value">${escapeHtml(corpus.total_full_market_observation_rows)}</div>
               </div>
-              <pre style={{fontSize:11, color:'#e2e8f0', margin:0, whiteSpace:'pre-wrap', wordBreak:'break-word'}}>
-                {JSON.stringify(sysInv, null, 2)}
-              </pre>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* PnL Split */}
-      <div className="card">
-        <h3>PnL Split — Fence Date: {split?.fence_date ?? '2026-04-09'}</h3>
-        <div style={{display:'flex', gap:32, marginTop:8, flexWrap:'wrap'}}>
-          <div>
-            <div style={{fontSize:11, color:'#718096', textTransform:'uppercase', letterSpacing:'0.06em', marginBottom:4}}>Pre-fence (histórico / contaminado)</div>
-            <div style={{fontSize:24, fontWeight:700, color: (split?.pre_fence?.pnl ?? 0) >= 0 ? '#68d391' : '#fc8181'}}>
-              {split ? ((split.pre_fence.pnl >= 0 ? '+' : '-') + fmtUsd(split.pre_fence.pnl)) : '—'}
-            </div>
-            <div style={{fontSize:12, color:'#718096', marginTop:2}}>{split?.pre_fence?.positions ?? '—'} settled positions</div>
-          </div>
-          <div style={{borderRight:'1px solid #2d3748', alignSelf:'stretch'}}/>
-          <div>
-            <div style={{fontSize:11, color:'#718096', textTransform:'uppercase', letterSpacing:'0.06em', marginBottom:4}}>Post-fence (decisiones nuevas)</div>
-            <div style={{fontSize:24, fontWeight:700, color: (split?.post_fence?.pnl ?? 0) >= 0 ? '#68d391' : '#fc8181'}}>
-              {split ? ((split.post_fence.pnl >= 0 ? '+' : '-') + fmtUsd(split.post_fence.pnl)) : '—'}
-            </div>
-            <div style={{fontSize:12, color:'#718096', marginTop:2}}>
-              {split?.post_fence?.settled_positions ?? '—'} settled · {split?.post_fence?.open_positions ?? '—'} open
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Sidecar Status */}
-      <div className="card">
-        <h2 style={{marginBottom: 16}}>Sidecar Strategies</h2>
-        {(!sidecars || sidecars.length === 0) ? (
-          <div className="stat-sub">No sidecars found.</div>
-        ) : (
-          <div className="grid grid-2" style={{gap: 12}}>
-            {sidecars.map((s, i) => (
-              <div key={i} className="card" style={{background:'#131625', border:'1px solid #2d3748'}}>
-                <div style={{display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:8}}>
-                  <strong style={{fontSize:14}}>{s.name}</strong>
-                  <span className="tag" style={{background:'#2d3748', color: stageColor(s.stage)}}>{s.stage}</span>
-                </div>
-                <div style={{fontSize:12, color:'#718096', lineHeight:2.2}}>
-                  <div>Quarantined: <span style={{color:'#e2e8f0'}}>{s.quarantine_start_at ? s.quarantine_start_at.substring(0,10) : '—'}</span></div>
-                  <div>Signals generated: <strong style={{color:'#e2e8f0'}}>{s.signals_total ?? '—'}</strong></div>
-                  <div>Last signal: <span style={{color:'#e2e8f0'}}>{s.last_signal ? s.last_signal.substring(0,16) : '—'}</span></div>
-                  <div>Resolved positions: <strong style={{color:'#e2e8f0'}}>{s.resolved_positions ?? '—'}</strong></div>
-                  <div>Counterfactual PnL: <strong style={{color: (s.counterfactual_pnl ?? 0) >= 0 ? '#68d391' : '#fc8181'}}>
-                    {s.counterfactual_pnl != null ? ((s.counterfactual_pnl >= 0 ? '+' : '') + s.counterfactual_pnl.toFixed(2)) : '—'}
-                  </strong></div>
-                  <div>Crashes: {s.crash_count ?? 0} · Crash-free cycles: {s.crash_free_cycles ?? 0}</div>
-                </div>
+              <div class="metric">
+                <div class="metric-label">public_capture rows</div>
+                <div class="metric-value">${escapeHtml(corpus.public_capture_rows)}</div>
               </div>
-            ))}
-          </div>
-        )}
-      </div>
+              <div class="metric">
+                <div class="metric-label">Non-empty clean rows</div>
+                <div class="metric-value">${escapeHtml(corpus.non_empty_public_capture_rows)}</div>
+              </div>
+              <div class="metric">
+                <div class="metric-label">Excluded empty rows</div>
+                <div class="metric-value">${escapeHtml(corpus.excluded_empty_public_capture_rows)}</div>
+              </div>
+              <div class="metric">
+                <div class="metric-label">Latest public cycle</div>
+                <div class="metric-value">${escapeHtml(corpus.latest_public_capture_cycle)}</div>
+                <div class="metric-note">${escapeHtml(corpus.latest_public_capture_market_count)} markets</div>
+              </div>
+              <div class="metric">
+                <div class="metric-label">Clean target range</div>
+                <div class="metric-note">${escapeHtml((corpus.clean_target_date_range || {}).start)} to ${escapeHtml((corpus.clean_target_date_range || {}).end)}</div>
+              </div>
+            </div>
+            <div class="list" style="margin-top: 14px;">
+              <div class="list-item"><strong>Source env breakdown:</strong></div>
+              ${renderBreakdown(corpus.source_env_breakdown)}
+              <div class="list-item"><strong>Coverage:</strong> ${escapeHtml(activity.city_date_coverage_summary || corpus.city_date_coverage_summary)}</div>
+              <div class="list-item"><strong>Latest public snapshot:</strong> ${formatTimestamp(corpus.latest_public_capture_created_at)}</div>
+            </div>
+          </article>
 
-      {/* Promotion Candidates */}
-      <div className="card">
-        <h3>Promotion Candidates</h3>
-        {(!candidates || candidates.length === 0) ? (
-          <div className="stat-sub" style={{padding:'16px 0'}}>No candidates above threshold (score &gt; 75) yet.</div>
-        ) : (
-          <table>
-            <thead><tr><th>Strategy</th><th>Score</th><th>Trades</th><th>Win Rate</th><th>Brier</th><th>Computed At</th></tr></thead>
-            <tbody>
-              {candidates.map((c, i) => (
-                <tr key={i}>
-                  <td><strong>{c.strategy_name}</strong></td>
-                  <td className="pos">{fmt(c.score, 1)}</td>
-                  <td>{c.trade_count}</td>
-                  <td>{fmtPct(c.win_rate)}</td>
-                  <td>{fmt(c.avg_brier, 4)}</td>
-                  <td style={{fontSize:11, color:'#718096'}}>{(c.computed_at || '').substring(0,16)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+          <article class="panel">
+            <h2>Gate pipeline</h2>
+            <div class="metric-grid">
+              <div class="metric">
+                <div class="metric-label">Gate -1</div>
+                <div class="metric-value">${escapeHtml(gate.gate_minus_1_status)}</div>
+              </div>
+              <div class="metric">
+                <div class="metric-label">Gate A</div>
+                <div class="metric-value">${escapeHtml(gate.gate_a_status)}</div>
+              </div>
+              <div class="metric">
+                <div class="metric-label">settlement_cache rows</div>
+                <div class="metric-value">${escapeHtml(gate.settlement_cache_rows)}</div>
+              </div>
+              <div class="metric">
+                <div class="metric-label">Classified decisions</div>
+                <div class="metric-value">${escapeHtml(gate.classified_decision_count)}</div>
+              </div>
+            </div>
+            <div class="list" style="margin-top: 14px;">
+              <div class="list-item"><strong>Actionable settled subset:</strong> ${gate.actionable_settled_subset_exists ? "Yes" : "No"}</div>
+              <div class="list-item"><strong>Plain-English status:</strong> ${escapeHtml(gate.plain_english_status)}</div>
+              <div class="list-item"><strong>Gate -1 audit:</strong> ${escapeHtml((gate.gate_minus_1_reasons || []).join(" | ") || "No Gate -1 blockers recorded.")}</div>
+            </div>
+          </article>
 
-      {/* Autoresearch + Experiments */}
-      {arStatus && (
-        <div className="card">
-          <h3>Autoresearch Summary</h3>
-          <div style={{display:'flex', gap:32, flexWrap:'wrap', fontSize:13, marginTop:8}}>
-            <div><div style={{color:'#718096', fontSize:11}}>Avg Brier</div><strong>{fmt(arStatus.avg_brier, 4)}</strong></div>
-            <div><div style={{color:'#718096', fontSize:11}}>Resolved Predictions</div><strong>{arStatus.resolved_predictions ?? '—'}</strong></div>
-            <div><div style={{color:'#718096', fontSize:11}}>Avg Realized PnL</div><strong>{arStatus.avg_realized_pnl != null ? '$' + fmt(arStatus.avg_realized_pnl, 2) : '—'}</strong></div>
-            <div><div style={{color:'#718096', fontSize:11}}>Promoted Params</div><strong>{(arStatus.promoted_params || []).length}</strong></div>
-          </div>
-        </div>
-      )}
+          <article class="panel">
+            <h2>Recent activity &amp; freshness</h2>
+            <div class="list">
+              <div class="list-item"><strong>Latest snapshot:</strong> ${formatTimestamp(activity.latest_snapshot_at)}</div>
+              <div class="list-item"><strong>Latest public capture:</strong> cycle ${escapeHtml((activity.latest_public_capture_snapshot || {}).cycle_number)} at ${formatTimestamp((activity.latest_public_capture_snapshot || {}).created_at)} with ${escapeHtml((activity.latest_public_capture_snapshot || {}).market_count)} markets.</div>
+              <div class="list-item"><strong>Latest paper cycle:</strong> ${latestCycle.cycle_number != null ? `#${escapeHtml(latestCycle.cycle_number)} ${escapeHtml(latestCycle.status)} at ${formatTimestamp(latestCycle.started_at)}` : "No paper cycle ledger rows yet."}</div>
+              <div class="list-item"><strong>Decision audit freshness:</strong> ${formatTimestamp(activity.latest_decision_audit_at)}</div>
+            </div>
+          </article>
 
-      <div className="card">
-        <h3>Experiment Registry</h3>
-        <table>
-          <thead><tr>
-            <th>Description</th><th>Baseline Brier</th><th>Candidate Brier</th>
-            <th>Improvement</th><th>Status</th><th>Date</th>
-          </tr></thead>
-          <tbody>
-            {(exps || []).map((e, i) => (
-              <tr key={i}>
-                <td style={{maxWidth:220, overflow:'hidden', textOverflow:'ellipsis'}}>{e.description}</td>
-                <td>{fmt(e.baseline_brier, 4)}</td>
-                <td>{fmt(e.candidate_brier, 4)}</td>
-                <td className={e.improvement_pct > 0 ? 'pos' : 'neg'}>
-                  {e.improvement_pct != null ? (e.improvement_pct > 0 ? '+' : '') + fmt(e.improvement_pct, 1) + '%' : '—'}
-                </td>
-                <td><StatusTag status={e.status} /></td>
-                <td style={{fontSize:11, color:'#718096'}}>{(e.created_at || '').substring(0,16)}</td>
-              </tr>
-            ))}
-            {(!exps || exps.length === 0) && (
-              <tr><td colSpan={6} style={{textAlign:'center', color:'#718096', padding:24}}>No experiments yet. Run: <code>python main.py --autoresearch</code></td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
+          <article class="panel">
+            <h2>Truth &amp; settlement status</h2>
+            <div class="list">
+              <div class="list-item"><strong>Maturity rule:</strong> ${escapeHtml(truth.maturity_rule)}</div>
+              <div class="list-item"><strong>Selection source:</strong> ${escapeHtml(truth.selection_source)}</div>
+              <div class="list-item"><strong>Candidate pairs:</strong> ${escapeHtml(truth.candidate_pair_count)} clean city/date pairs currently in scope.</div>
+              <div class="list-item"><strong>Mature clean pairs:</strong> ${truth.any_clean_pair_mature ? "Yes" : "No"} (${escapeHtml(truth.eligible_pair_count)})</div>
+              <div class="list-item"><strong>Settlement truth exists:</strong> ${truth.settlement_truth_exists ? "Yes" : "No"}</div>
+              <div class="list-item"><strong>Exact next event:</strong> ${escapeHtml(truth.exact_next_event)}</div>
+            </div>
+          </article>
+        </section>
 
-// ─── Glossary Panel ──────────────────────────────────────────────────────────
-function GlossaryPanel({ onClose }) {
-  return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal" onClick={e => e.stopPropagation()} style={{maxWidth:720}}>
-        <div className="section-header">
-          <h2>ℹ How to read this dashboard</h2>
-          <button className="btn secondary" onClick={onClose}>Close</button>
-        </div>
-        <div style={{fontSize:13, lineHeight:1.9, color:'#cbd5e1'}}>
-          <div style={{marginBottom:12}}>
-            <strong style={{color:'#90cdf4'}}>Status Bar (top row)</strong>
-            <div><strong>Starting:</strong> Estimated bankroll at bot start (cash minus all realized PnL). Grey = neutral reference point.</div>
-            <div><strong>Cash Now:</strong> Current bankroll in the portfolio table. This is what the bot has available to trade.</div>
-            <div><strong>Realized PnL:</strong> Sum of all closed positions' profit/loss. Green = profitable, red = loss.</div>
-            <div><strong>Unrealized:</strong> Mark-to-market PnL on open positions (current_price minus entry_price). Updated each cycle — NOT real-time.</div>
-            <div><strong>Equity MTM:</strong> Cash Now + Unrealized PnL. Your total mark-to-market equity. Bold = most important number.</div>
-          </div>
-          <div style={{marginBottom:12}}>
-            <strong style={{color:'#90cdf4'}}>Active Positions Table</strong>
-            <div><strong>Mark¹:</strong> Last-cycle price snapshot — not a live feed. Could be hours old depending on cycle frequency.</div>
-            <div><strong>TTR:</strong> Time to Resolution. How long until the weather event settles. Red = urgent (&lt;12h).</div>
-            <div><strong>Edge:</strong> Bot's estimated probability advantage over the market price at entry time.</div>
-            <div><strong>Conf@Entry:</strong> Bot's fair value (P(YES)) when the trade was opened.</div>
-            <div><strong>Alert column:</strong> ⚡ = pre-settlement imminent, ⏰ = approaching, ⚠ = watch (stale data or near threshold).</div>
-          </div>
-          <div style={{marginBottom:12}}>
-            <strong style={{color:'#90cdf4'}}>Walk-Forward Backtest</strong>
-            <div>Historical simulation with no slippage or market impact. "Simulated PnL (optimistic)" is NOT your real profit — it is an upper-bound estimate. Real results are shown in the Status Bar.</div>
-          </div>
-          <div style={{marginBottom:12}}>
-            <strong style={{color:'#90cdf4'}}>City Performance Table</strong>
-            <div>Shows both current open exposure and historical win/loss record per city. Win% color: green ≥55%, amber 45-55%, red &lt;45%.</div>
-          </div>
-          <div style={{marginBottom:12}}>
-            <strong style={{color:'#90cdf4'}}>Forecast Quality Tab</strong>
-            <div><strong>Per-City Bias:</strong> Systematic error in each model's temperature prediction vs actual settlement.</div>
-            <div><strong>Model Accuracy Matrix:</strong> MAE (mean absolute error) in °F for each city × model combination. Green &lt;2°F, amber 2-3°F, red &gt;3°F. Hover for bias and sample size.</div>
-          </div>
-          <div style={{marginBottom:12}}>
-            <strong style={{color:'#90cdf4'}}>Metric Definitions</strong>
-            <div><strong>fair_value:</strong> Bot's probability estimate from weather forecasts via <code>compute_fair_value()</code>. Range [0, 1].</div>
-            <div><strong>confidence:</strong> <code>1 - epistemic_uncertainty</code>. How sure the bot is of its fair value. Higher = more sure. NOT the same as fair value.</div>
-            <div><strong>edge:</strong> <code>fair_value - market_price</code>. Raw gap between bot's belief and market. Does NOT account for execution costs.</div>
-            <div><strong>executable_edge:</strong> <code>edge - round_trip_costs</code>. Edge AFTER accounting for entry + exit costs and slippage. This is the number that matters for trade decisions.</div>
-            <div><strong>raw_mark_pnl:</strong> <code>(current_price - entry_price) × contracts</code>. Optimistic mid-market PnL. <em>Overstates profitability.</em> Use for risk monitoring only.</div>
-            <div><strong>net_liquidation_pnl:</strong> <code>(get_exit_price(current) - entry_price) × contracts</code>. Honest exit-cost-aware PnL after slippage and fees. <em>Use this for profitability decisions.</em></div>
-            <div><strong>realized_pnl:</strong> Actual final PnL after settlement. The only number that matters at the end.</div>
-            <div><strong>honest_value (Equity MTM):</strong> Cash + invested capital + net_liquidation_pnl across all open positions. This is the primary equity number.</div>
-          </div>
-          <div style={{marginBottom:12}}>
-            <strong style={{color:'#90cdf4'}}>Forecast Freshness (two thresholds)</strong>
-            <div><strong>Dashboard freshness (aging / stale):</strong> Informational thresholds at 3h (aging) and 6h (stale). Flags "pay attention" before the strategy threshold fires.</div>
-            <div><strong>Strategy threshold (strategy_stale):</strong> Dynamic from cycle params — currently 48h in paper mode. When forecast age exceeds this, the bot will force-exit the position.</div>
-            <div style={{color:'#f6ad55', fontSize:12}}>These are two different signals. "Dashboard stale" does NOT mean the bot will exit; "strategy_stale" does.</div>
-          </div>
-          <div>
-            <strong style={{color:'#90cdf4'}}>Data sources</strong>
-            <div>All data comes from the local paper_bot.db SQLite database. The dashboard auto-refreshes every 15-60 seconds depending on the panel. No external APIs are called by the dashboard.</div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
+        <section class="panel" style="margin-top: 20px;">
+          <h2>Audit &amp; warnings</h2>
+          <div class="warning-stack">${renderWarnings(warnings)}</div>
+        </section>
 
-// ─── Root App ────────────────────────────────────────────────────────────────
-function App() {
-  const [tab, setTab] = React.useState(0);
-  const [lastUpdate, setLastUpdate] = React.useState(new Date().toLocaleTimeString());
-  const [glossaryOpen, setGlossaryOpen] = React.useState(false);
-  const tabs = ["Live Trading", "Strategy Performance", "Autoresearch", "Forecast Quality", "History", "Sidecars & Research"];
+        <details>
+          <summary>Secondary technical details</summary>
+          <div class="small" style="margin-top: 12px;">Raw status payload for audit, contradiction checks, and exact repo-side values.</div>
+          <pre>${escapeHtml(JSON.stringify(data.secondary_details || {}, null, 2))}</pre>
+        </details>
+      `;
+    }
 
-  React.useEffect(() => {
-    const timer = setInterval(() => setLastUpdate(new Date().toLocaleTimeString()), 30000);
-    return () => clearInterval(timer);
-  }, []);
-
-  function refresh() {
-    fetch(API + '/refresh').finally(() => setLastUpdate(new Date().toLocaleTimeString()));
-  }
-
-  return (
-    <div>
-      <div className="header">
-        <h1>🌤 Weather Trading Bot</h1>
-        <span className="badge paper">Paper Mode</span>
-        <span style={{fontSize: 12, color: '#718096', marginLeft: 8}}>
-          Updated: {lastUpdate}
-        </span>
-        <button className="refresh-btn" onClick={() => setGlossaryOpen(true)} style={{marginLeft:8, background:'#1e2a3a', color:'#90cdf4', border:'1px solid #334155'}}>ℹ How to read this</button>
-        <button className="refresh-btn" onClick={refresh}>↻ Refresh</button>
-      </div>
-      {glossaryOpen && <GlossaryPanel onClose={() => setGlossaryOpen(false)} />}
-      <StatusBar />
-      <div className="tabs">
-        {tabs.map((t, i) => (
-          <div key={i} className={`tab ${tab === i ? "active" : ""}`} onClick={() => setTab(i)}>
-            {t}
-          </div>
-        ))}
-      </div>
-      <div className="content">
-        {tab === 0 && <Tab1 />}
-        {tab === 1 && <Tab2 />}
-        {tab === 2 && <Tab3 />}
-        {tab === 3 && <Tab4 />}
-        {tab === 4 && <Tab5 />}
-        {tab === 5 && <Tab6 />}
-      </div>
-    </div>
-  );
-}
-
-ReactDOM.createRoot(document.getElementById("root")).render(<App />);
-</script>
+    fetch("/api/operator_dashboard")
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error("Dashboard payload failed with HTTP " + response.status);
+        }
+        return response.json();
+      })
+      .then(render)
+      .catch((error) => {
+        app.innerHTML = `
+          <section class="error-shell">
+            <div class="eyebrow">Operator View</div>
+            <h1>Dashboard load failed</h1>
+            <p>${escapeHtml(error.message)}</p>
+          </section>
+        `;
+      });
+  </script>
 </body>
 </html>
